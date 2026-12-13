@@ -1,7 +1,10 @@
 import { dispatch } from '@/lib/fulfillment/dispatcher'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from '@/lib/fulfillment/types'
 
-beforeEach(() => { process.env.ARTELO_ENABLED = 'true' })
+beforeEach(() => {
+  process.env.ARTELO_ENABLED = 'true'
+  delete process.env.PRODIGI_ENABLED
+})
 
 function makeOrder(country: string): FulfilmentOrder {
   return {
@@ -28,7 +31,7 @@ test('US order falls back to email when Artelo fails', async () => {
   expect(res.provider).toBe('email')
 })
 
-test('non-US order goes straight to email', async () => {
+test('non-US order goes straight to email when Prodigi is off', async () => {
   let arteloCalled = false
   const spyArtelo: FulfilmentProvider = { name: 'artelo', async submit() { arteloCalled = true; return { ok: false, provider: 'artelo', error: '' } } }
   const res = await dispatch(makeOrder('GB'), { artelo: spyArtelo, email: okEmail })
@@ -39,4 +42,34 @@ test('non-US order goes straight to email', async () => {
 test('ARTELO_ENABLED=false sends US to email', async () => {
   const res = await dispatch(makeOrder('US'), { artelo: okArtelo, email: okEmail, arteloEnabled: false })
   expect(res.provider).toBe('email')
+})
+
+const okProdigi: FulfilmentProvider = { name: 'prodigi', async submit() { return { ok: true, provider: 'prodigi', providerOrderId: 'ord_1' } } }
+const failProdigi: FulfilmentProvider = { name: 'prodigi', async submit() { return { ok: false, provider: 'prodigi', error: 'boom' } } }
+
+test.each(['GB', 'FR', 'AU', 'JP'])('%s order goes to Prodigi when enabled', async country => {
+  const res = await dispatch(makeOrder(country), { artelo: okArtelo, prodigi: okProdigi, email: okEmail, prodigiEnabled: true })
+  expect(res.provider).toBe('prodigi')
+})
+
+test('non-US order falls back to email when Prodigi fails', async () => {
+  const res = await dispatch(makeOrder('GB'), { artelo: okArtelo, prodigi: failProdigi, email: okEmail, prodigiEnabled: true })
+  expect(res.ok).toBe(true)
+  expect(res.provider).toBe('email')
+})
+
+test('PRODIGI_ENABLED env switches Prodigi on', async () => {
+  process.env.PRODIGI_ENABLED = 'true'
+  const res = await dispatch(makeOrder('DE'), { artelo: okArtelo, prodigi: okProdigi, email: okEmail })
+  expect(res.provider).toBe('prodigi')
+})
+
+test('a US order never reaches Prodigi, even when Artelo fails or is off', async () => {
+  let prodigiCalled = false
+  const spyProdigi: FulfilmentProvider = { name: 'prodigi', async submit() { prodigiCalled = true; return { ok: true, provider: 'prodigi' } } }
+  const failed = await dispatch(makeOrder('US'), { artelo: failArtelo, prodigi: spyProdigi, email: okEmail, prodigiEnabled: true })
+  const off = await dispatch(makeOrder('CA'), { artelo: okArtelo, prodigi: spyProdigi, email: okEmail, arteloEnabled: false, prodigiEnabled: true })
+  expect(failed.provider).toBe('email')
+  expect(off.provider).toBe('email')
+  expect(prodigiCalled).toBe(false)
 })

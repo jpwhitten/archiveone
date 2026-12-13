@@ -16,14 +16,15 @@ export interface OrderRecord {
   shippingAddress: string
   items: OrderItem[]
   total: number
-  fulfilment: 'artelo' | 'manual'
+  fulfilment: 'artelo' | 'prodigi' | 'manual'
   arteloOrderId?: string
+  prodigiOrderId?: string
   status: 'submitted' | 'manual' | 'failed'
 }
 
-export async function findOrderBySession(sessionId: string): Promise<{ _id: string; arteloOrderId?: string } | null> {
+export async function findOrderBySession(sessionId: string): Promise<{ _id: string; arteloOrderId?: string; prodigiOrderId?: string } | null> {
   return sanityClient.fetch(
-    groq`*[_type == "order" && sessionId == $sessionId][0]{ _id, arteloOrderId }`,
+    groq`*[_type == "order" && sessionId == $sessionId][0]{ _id, arteloOrderId, prodigiOrderId }`,
     { sessionId }
   )
 }

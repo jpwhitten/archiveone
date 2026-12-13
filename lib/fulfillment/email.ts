@@ -72,9 +72,14 @@ export const emailProvider: FulfilmentProvider = {
   },
 }
 
-// Brief owner notification when an order was auto-submitted to Artelo.
-// Best-effort: never throws.
-export async function notifyOwnerArteloSubmitted(order: FulfilmentOrder, arteloOrderId?: string): Promise<void> {
+// Brief owner notification when an order was auto-submitted to a print provider.
+// `note` carries anything the provider flagged (shown prominently). Best-effort: never throws.
+export async function notifyOwnerSubmitted(
+  order: FulfilmentOrder,
+  providerName: string,
+  providerOrderId?: string,
+  note?: string
+): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.OWNER_EMAIL) return
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
@@ -82,15 +87,16 @@ export async function notifyOwnerArteloSubmitted(order: FulfilmentOrder, arteloO
     await resend.emails.send({
       from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
       to: process.env.OWNER_EMAIL,
-      subject: `✅ Submitted to Artelo — ${order.customerName} · Ref ${orderRef}`,
+      subject: `${note ? '⚠️' : '✅'} Submitted to ${providerName} — ${order.customerName} · Ref ${orderRef}`,
       html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
-        <p>Order <strong>${orderRef}</strong> was auto-submitted to Artelo${arteloOrderId ? ` (Artelo #${arteloOrderId})` : ''}.</p>
+        <p>Order <strong>${orderRef}</strong> was auto-submitted to ${providerName}${providerOrderId ? ` (${providerName} #${providerOrderId})` : ''}.</p>
+        ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${note}</p>` : ''}
         <p>${order.lines.map(l => `${l.photoTitle} — ${l.size} · ${l.frame} ×${l.qty}`).join('<br>')}</p>
         <p>Ship to: ${order.customerName}, ${order.addressLines.join(', ')}</p>
-        <p style="color:#666">No action needed unless Artelo flags an issue.</p>
+        ${note ? '' : `<p style="color:#666">No action needed unless ${providerName} flags an issue.</p>`}
       </div>`,
     })
   } catch (err) {
-    console.error('Artelo-submitted notice failed:', err)
+    console.error(`${providerName}-submitted notice failed:`, err)
   }
 }

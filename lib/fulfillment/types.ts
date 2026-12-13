@@ -31,7 +31,7 @@ export interface FulfilmentOrder {
 }
 
 export type FulfilmentResult =
-  | { ok: true; provider: string; providerOrderId?: string }
+  | { ok: true; provider: string; providerOrderId?: string; note?: string } // note: something the owner should know
   | { ok: false; provider: string; error: string }
 
 export interface FulfilmentProvider {

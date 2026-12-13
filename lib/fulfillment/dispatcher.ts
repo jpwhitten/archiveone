@@ -4,8 +4,10 @@ const ARTELO_COUNTRIES = new Set(['US', 'CA', 'MX'])
 
 interface DispatchDeps {
   artelo?: FulfilmentProvider
+  prodigi?: FulfilmentProvider
   email?: FulfilmentProvider
   arteloEnabled?: boolean
+  prodigiEnabled?: boolean
 }
 
 export async function dispatch(
@@ -15,13 +17,21 @@ export async function dispatch(
   // Default providers are imported dynamically so the jsdom test environment never loads
   // 'resend' (which needs TextEncoder) at module-eval time. Injected deps bypass these entirely.
   const artelo = deps.artelo ?? (await import('./artelo')).arteloProvider
+  const prodigi = deps.prodigi ?? (await import('./prodigi')).prodigiProvider
   const email = deps.email ?? (await import('./email')).emailProvider
   const arteloEnabled = deps.arteloEnabled ?? process.env.ARTELO_ENABLED === 'true'
+  const prodigiEnabled = deps.prodigiEnabled ?? process.env.PRODIGI_ENABLED === 'true'
 
-  if (arteloEnabled && ARTELO_COUNTRIES.has(order.country)) {
-    const res = await artelo.submit(order)
+  // North America → Artelo; everywhere else → Prodigi. Each country has exactly one automated
+  // provider, so a failed submission can only ever fall through to the manual email.
+  if (ARTELO_COUNTRIES.has(order.country)) {
+    if (arteloEnabled) {
+      const res = await artelo.submit(order)
+      if (res.ok) return res
+    }
+  } else if (prodigiEnabled) {
+    const res = await prodigi.submit(order)
     if (res.ok) return res
-    // fall through to email on any Artelo failure
   }
   return email.submit(order)
 }
