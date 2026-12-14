@@ -1,7 +1,5 @@
 import { createClient } from '@sanity/client'
-
-const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ?? ''
-const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET ?? 'production'
+import { SANITY_DATASET as dataset, SANITY_PROJECT_ID as projectId } from './config'
 
 export const sanityClient = createClient({
   projectId,

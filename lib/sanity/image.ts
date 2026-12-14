@@ -1,9 +1,10 @@
 import imageUrlBuilder from '@sanity/image-url'
 import type { SanityImage } from '@/lib/types'
+import { SANITY_DATASET, SANITY_PROJECT_ID } from './config'
 
 const builder = imageUrlBuilder({
-  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ?? '',
-  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET ?? 'production',
+  projectId: SANITY_PROJECT_ID,
+  dataset: SANITY_DATASET,
 })
 
 export function urlFor(source: SanityImage) {
