@@ -21,7 +21,7 @@ export default function AboutPage() {
         <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-4">Print quality</h2>
         <ul className="space-y-2 text-sm font-mono text-ink/60">
           <li>Giclée pigment ink printing</li>
-          <li>300gsm archival fine-art paper</li>
+          <li>Archival matte fine-art paper</li>
           <li>Fade-resistant for 100+ years</li>
           <li>Hand-inspected before dispatch</li>
         </ul>
