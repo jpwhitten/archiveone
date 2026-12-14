@@ -1,5 +1,6 @@
 import { defineType, defineField, defineArrayMember } from 'sanity'
 import { orderRankField, orderRankOrdering } from '@sanity/orderable-document-list'
+import { FRAME_STYLES, PRINT_SIZES } from '../../lib/print-options'
 
 export const photo = defineType({
   name: 'photo',
@@ -43,8 +44,8 @@ export const photo = defineType({
       of: [defineArrayMember({
         type: 'object',
         fields: [
-          defineField({ name: 'size', type: 'string', options: { list: ['A4', 'A3', 'A2', 'A1'] }, validation: Rule => Rule.required() }),
-          defineField({ name: 'frame', type: 'string', options: { list: ['Unframed', 'Black', 'White', 'Natural'] }, validation: Rule => Rule.required() }),
+          defineField({ name: 'size', type: 'string', options: { list: [...PRINT_SIZES] }, validation: Rule => Rule.required() }),
+          defineField({ name: 'frame', type: 'string', options: { list: [...FRAME_STYLES] }, validation: Rule => Rule.required() }),
           defineField({ name: 'mount', type: 'boolean', description: 'Framed with a white mount (framed variants only)' }),
           defineField({ name: 'price', type: 'number', description: 'Price in pence (e.g. 4500 = £45.00)', validation: Rule => Rule.required().min(1) }),
           defineField({ name: 'stripePriceId', type: 'string', validation: Rule => Rule.required() }),
