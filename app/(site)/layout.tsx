@@ -1,5 +1,6 @@
 import Nav from '@/components/layout/Nav'
 import CartDrawer from '@/components/layout/CartDrawer'
+import Footer from '@/components/layout/Footer'
 import PageTransition from '@/components/layout/PageTransition'
 import { CartProvider } from '@/components/cart/CartContext'
 import { WishlistProvider } from '@/components/wishlist/WishlistContext'
@@ -10,9 +11,12 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <WishlistProvider>
         <Nav />
         <CartDrawer />
-        <main className="pt-28">
-          <PageTransition>{children}</PageTransition>
-        </main>
+        <div className="flex min-h-screen flex-col">
+          <main className="flex-1 pt-28">
+            <PageTransition>{children}</PageTransition>
+          </main>
+          <Footer />
+        </div>
       </WishlistProvider>
     </CartProvider>
   )

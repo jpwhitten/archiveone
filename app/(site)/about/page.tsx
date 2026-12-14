@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from '@/lib/site'
+
 export const metadata = { title: 'About' }
 
 export default function AboutPage() {
@@ -13,7 +15,7 @@ export default function AboutPage() {
         </p>
         <p>
           Prints are produced to archival standards using pigment inks on museum-quality paper,
-          fulfilled through specialist print studios in the UK, US, and Australia.
+          fulfilled through specialist print studios in the UK, Europe, North America and Australia.
         </p>
       </div>
 
@@ -30,10 +32,10 @@ export default function AboutPage() {
       <div className="mt-12 pt-8 border-t border-ink/10">
         <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-4">Contact</h2>
         <a
-          href="mailto:info@archiveone.studio"
+          href={`mailto:${CONTACT_EMAIL}`}
           className="text-sm font-mono hover:opacity-50 transition-opacity"
         >
-          info@archiveone.studio
+          {CONTACT_EMAIL}
         </a>
       </div>
     </div>

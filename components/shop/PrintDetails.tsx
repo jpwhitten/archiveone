@@ -1,3 +1,6 @@
+import Link from 'next/link'
+import { SHIPPING_COUNTRIES } from '@/lib/shipping-countries'
+
 interface Props {
   limitedEdition?: boolean
 }
@@ -10,7 +13,7 @@ interface Spec {
 const SPECS: Spec[] = [
   { label: 'Paper', value: 'Giclée archival matte fine-art paper' },
   { label: 'Printing', value: 'Pigment inks, made to order' },
-  { label: 'Shipping', value: 'Free worldwide' },
+  { label: 'Delivery', value: `Free to ${SHIPPING_COUNTRIES.length} countries` },
   { label: 'Returns', value: 'Replaced if damaged or faulty' },
 ]
 
@@ -36,6 +39,15 @@ export default function PrintDetails({ limitedEdition = false }: Props) {
       </dl>
       <p className="mt-5 text-xs text-ink/50 leading-relaxed">
         Each print is made to order by a specialist fine-art lab and inspected before it ships.
+        See{' '}
+        <Link href="/delivery" className="underline underline-offset-4 hover:opacity-50 transition-opacity">
+          delivery
+        </Link>{' '}
+        and{' '}
+        <Link href="/returns" className="underline underline-offset-4 hover:opacity-50 transition-opacity">
+          returns
+        </Link>
+        .
       </p>
     </section>
   )
