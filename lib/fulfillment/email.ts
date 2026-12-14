@@ -17,6 +17,8 @@ function itemRows(order: FulfilmentOrder): string {
     </tr>`).join('')
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 function buildHtml(order: FulfilmentOrder): string {
   const provider = getProviderForCountry(order.country)
   const total = `£${(order.total / 100).toFixed(2)}`
@@ -36,6 +38,11 @@ function buildHtml(order: FulfilmentOrder): string {
         ${provider.url ? `<a href="${provider.url}" style="font:13px ui-monospace,Menlo,monospace;color:#9fd0ff;text-decoration:none">${provider.url}</a>` : ''}
       </div>
     </td></tr>
+    ${order.fallbackReason ? `<tr><td style="padding:16px 32px 0">
+      <div style="background:#fff4d6;padding:12px 14px;font:13px ui-monospace,Menlo,monospace;line-height:1.5;word-break:break-word">
+        <strong>Automatic submission failed — fulfil this one by hand.</strong><br>${escapeHtml(order.fallbackReason)}
+      </div>
+    </td></tr>` : ''}
     <tr><td style="padding:28px 32px 8px">
       <div style="${label}">Items to fulfil</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">${itemRows(order)}</table>
@@ -72,9 +79,14 @@ export const emailProvider: FulfilmentProvider = {
   },
 }
 
-// Brief owner notification when an order was auto-submitted to Artelo.
-// Best-effort: never throws.
-export async function notifyOwnerArteloSubmitted(order: FulfilmentOrder, arteloOrderId?: string): Promise<void> {
+// Brief owner notification when an order was auto-submitted to a print provider.
+// `note` carries anything the provider flagged (shown prominently). Best-effort: never throws.
+export async function notifyOwnerSubmitted(
+  order: FulfilmentOrder,
+  providerName: string,
+  providerOrderId?: string,
+  note?: string
+): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.OWNER_EMAIL) return
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
@@ -82,15 +94,16 @@ export async function notifyOwnerArteloSubmitted(order: FulfilmentOrder, arteloO
     await resend.emails.send({
       from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
       to: process.env.OWNER_EMAIL,
-      subject: `✅ Submitted to Artelo — ${order.customerName} · Ref ${orderRef}`,
+      subject: `${note ? '⚠️' : '✅'} Submitted to ${providerName} — ${order.customerName} · Ref ${orderRef}`,
       html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
-        <p>Order <strong>${orderRef}</strong> was auto-submitted to Artelo${arteloOrderId ? ` (Artelo #${arteloOrderId})` : ''}.</p>
+        <p>Order <strong>${orderRef}</strong> was auto-submitted to ${providerName}${providerOrderId ? ` (${providerName} #${providerOrderId})` : ''}.</p>
+        ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${note}</p>` : ''}
         <p>${order.lines.map(l => `${l.photoTitle} — ${l.size} · ${l.frame} ×${l.qty}`).join('<br>')}</p>
         <p>Ship to: ${order.customerName}, ${order.addressLines.join(', ')}</p>
-        <p style="color:#666">No action needed unless Artelo flags an issue.</p>
+        ${note ? '' : `<p style="color:#666">No action needed unless ${providerName} flags an issue.</p>`}
       </div>`,
     })
   } catch (err) {
-    console.error('Artelo-submitted notice failed:', err)
+    console.error(`${providerName}-submitted notice failed:`, err)
   }
 }

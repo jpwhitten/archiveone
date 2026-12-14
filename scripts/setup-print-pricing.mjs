@@ -14,34 +14,13 @@
  *   - Idempotent: re-running reuses existing Stripe prices (by lookup key) and
  *     replaces the photo's variants cleanly, so it's safe to run again.
  *
- * Prices below are RETAIL (what the customer pays) in GBP pence, and INCLUDE a
- * shipping buffer (we sell with free shipping). Edit PRICING to taste — remember
- * each price must clear: provider base cost + shipping + Stripe fee (~1.5% + 25p)
- * + your margin.
+ * Retail prices live in ./pricing-matrix.mjs.
  */
 
 import Stripe from 'stripe'
 import { createClient } from '@sanity/client'
 import { readFileSync } from 'node:fs'
-
-// ---- Pricing matrix (GBP pence). 3500 = £35.00. Free shipping baked in. ----
-const PRICING = {
-  A4: { Unframed: 3500, Black: 6500, White: 6500, Natural: 7000 },
-  A3: { Unframed: 5500, Black: 9000, White: 9000, Natural: 9500 },
-  A2: { Unframed: 8000, Black: 13000, White: 13000, Natural: 14000 },
-  A1: { Unframed: 12000, Black: 18500, White: 18500, Natural: 20000 },
-}
-const SIZES = ['A4', 'A3', 'A2', 'A1']
-const FRAMES = ['Unframed', 'Black', 'White', 'Natural']
-
-// Square-format prices (GBP pence). Square photos sell these instead of A-series.
-const SQUARE_PRICING = {
-  '20×20': { Unframed: 4500, Black: 9000, White: 9000, Natural: 9500 },
-  '30×30': { Unframed: 5500, Black: 10500, White: 10500, Natural: 11000 },
-  '40×40': { Unframed: 7500, Black: 14500, White: 14500, Natural: 15000 },
-  '50×50': { Unframed: 9500, Black: 18000, White: 18000, Natural: 18500 },
-}
-const SQUARE_SIZES = ['20×20', '30×30', '40×40', '50×50']
+import { PRICING, SIZES, FRAMES, SQUARE_PRICING, SQUARE_SIZES } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {

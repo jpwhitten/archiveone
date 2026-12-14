@@ -8,7 +8,7 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { label: 'Paper', value: 'Giclée archival matte, 300gsm' },
+  { label: 'Paper', value: 'Giclée archival matte fine-art paper' },
   { label: 'Printing', value: 'Pigment inks, made to order' },
   { label: 'Shipping', value: 'Free worldwide' },
   { label: 'Returns', value: 'Replaced if damaged or faulty' },

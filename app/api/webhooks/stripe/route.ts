@@ -6,7 +6,7 @@ import { urlFor } from '@/lib/sanity/image'
 import { Resend } from 'resend'
 import { groq } from 'next-sanity'
 import { dispatch } from '@/lib/fulfillment/dispatcher'
-import { notifyOwnerArteloSubmitted } from '@/lib/fulfillment/email'
+import { notifyOwnerSubmitted } from '@/lib/fulfillment/email'
 import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
 import { findOrderBySession, upsertOrder } from '@/lib/sanity/orders'
 import type { FulfilmentOrder, FulfilmentLine } from '@/lib/fulfillment/types'
@@ -37,8 +37,8 @@ export async function POST(req: Request) {
   const session = event.data.object as Stripe.Checkout.Session
 
   const existing = await findOrderBySession(session.id)
-  if (existing?.arteloOrderId) {
-    return new Response(null, { status: 200 }) // already fulfilled via Artelo
+  if (existing?.arteloOrderId || existing?.prodigiOrderId) {
+    return new Response(null, { status: 200 }) // already submitted to a print provider
   }
 
   const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
@@ -205,11 +205,13 @@ export async function POST(req: Request) {
   }
 
   // Narrow the result once so TypeScript knows providerOrderId is available.
-  let viaArtelo = false
-  let arteloOrderId: string | undefined
-  if (result.ok && result.provider === 'artelo') {
-    viaArtelo = true
-    arteloOrderId = result.providerOrderId
+  let automated: 'artelo' | 'prodigi' | undefined
+  let providerOrderId: string | undefined
+  let providerNote: string | undefined
+  if (result.ok && (result.provider === 'artelo' || result.provider === 'prodigi')) {
+    automated = result.provider
+    providerOrderId = result.providerOrderId
+    providerNote = result.note
   }
 
   try {
@@ -221,17 +223,18 @@ export async function POST(req: Request) {
       shippingAddress: addressLines.join(', '),
       items: fulfilItems.map(i => ({ photoTitle: i.photoTitle, size: i.size, frame: i.frame, qty: i.qty })),
       total: session.amount_total ?? 0,
-      fulfilment: viaArtelo ? 'artelo' : 'manual',
-      arteloOrderId,
-      status: result.ok ? (viaArtelo ? 'submitted' : 'manual') : 'failed',
+      fulfilment: automated ?? 'manual',
+      arteloOrderId: automated === 'artelo' ? providerOrderId : undefined,
+      prodigiOrderId: automated === 'prodigi' ? providerOrderId : undefined,
+      status: result.ok ? (automated ? 'submitted' : 'manual') : 'failed',
     })
   } catch (err) {
     console.error('Order upsert failed:', err)
   }
 
-  // On Artelo success, send the owner a short "submitted" notice.
-  if (viaArtelo) {
-    await notifyOwnerArteloSubmitted(fulfilmentOrder, arteloOrderId)
+  // On automated success, send the owner a short "submitted" notice.
+  if (automated) {
+    await notifyOwnerSubmitted(fulfilmentOrder, automated === 'artelo' ? 'Artelo' : 'Prodigi', providerOrderId, providerNote)
   }
 
   return new Response(null, { status: 200 })

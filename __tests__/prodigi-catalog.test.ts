@@ -1,0 +1,25 @@
+import { prodigiSpecFor } from '@/lib/fulfillment/prodigi-catalog'
+
+test('unframed prints map to the Hahnemühle Photo Rag SKU with no attributes', () => {
+  expect(prodigiSpecFor('A3', 'Unframed')).toEqual({ sku: 'GLOBAL-HPR-A3', attributes: {} })
+})
+
+test('framed prints map to the classic-frame SKU with a colour attribute', () => {
+  expect(prodigiSpecFor('A2', 'Black')).toEqual({ sku: 'GLOBAL-CFP-A2', attributes: { color: 'black' } })
+  expect(prodigiSpecFor('A4', 'White')?.attributes).toEqual({ color: 'white' })
+  expect(prodigiSpecFor('A1', 'Natural')?.attributes).toEqual({ color: 'natural' })
+})
+
+test('square sizes map to the nearest inch size', () => {
+  expect(prodigiSpecFor('20×20', 'Unframed')?.sku).toBe('GLOBAL-HPR-8X8')
+  expect(prodigiSpecFor('30×30', 'Unframed')?.sku).toBe('GLOBAL-HPR-12X12')
+  expect(prodigiSpecFor('40×40', 'Natural')?.sku).toBe('GLOBAL-CFP-16X16')
+  expect(prodigiSpecFor('50×50', 'Black')?.sku).toBe('GLOBAL-CFP-20X20')
+})
+
+test('returns null for an unmapped size or frame', () => {
+  // @ts-expect-error testing an out-of-range size
+  expect(prodigiSpecFor('A9', 'Black')).toBeNull()
+  // @ts-expect-error testing an unknown frame
+  expect(prodigiSpecFor('A4', 'Gold')).toBeNull()
+})

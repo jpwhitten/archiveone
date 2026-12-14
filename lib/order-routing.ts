@@ -6,8 +6,8 @@ export interface Provider {
 
 export const PROVIDERS: Record<'US' | 'UK' | 'AU', Provider> = {
   US: { region: 'US', name: 'Artelo', url: 'https://artelo.io' },
-  UK: { region: 'UK', name: 'Prodigi UK', url: 'https://prodigi.com' },
-  AU: { region: 'AU', name: 'Your AU Provider', url: '' },
+  UK: { region: 'UK', name: 'Prodigi', url: 'https://dashboard.prodigi.com' },
+  AU: { region: 'AU', name: 'Prodigi', url: 'https://dashboard.prodigi.com' },
 }
 
 const REGION_MAP: Record<string, 'US' | 'UK' | 'AU'> = {
