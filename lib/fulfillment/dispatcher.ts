@@ -24,14 +24,17 @@ export async function dispatch(
 
   // North America → Artelo; everywhere else → Prodigi. Each country has exactly one automated
   // provider, so a failed submission can only ever fall through to the manual email.
+  let automated: FulfilmentProvider | undefined
   if (ARTELO_COUNTRIES.has(order.country)) {
-    if (arteloEnabled) {
-      const res = await artelo.submit(order)
-      if (res.ok) return res
-    }
+    if (arteloEnabled) automated = artelo
   } else if (prodigiEnabled) {
-    const res = await prodigi.submit(order)
-    if (res.ok) return res
+    automated = prodigi
   }
-  return email.submit(order)
+  if (!automated) return email.submit(order)
+
+  const res = await automated.submit(order)
+  if (res.ok) return res
+  // Say why, in the logs and in the manual email — otherwise a refused order looks like a normal manual one.
+  console.error(`Fulfilment via ${res.provider} failed for ${order.sessionId}, falling back to manual email: ${res.error}`)
+  return email.submit({ ...order, fallbackReason: `${res.provider}: ${res.error}` })
 }

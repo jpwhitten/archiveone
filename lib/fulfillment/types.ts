@@ -28,6 +28,8 @@ export interface FulfilmentOrder {
   zipcode?: string
   total: number // pence
   lines: FulfilmentLine[]
+  // Set by the dispatcher when an automated provider refused the order, so the manual email can say why.
+  fallbackReason?: string
 }
 
 export type FulfilmentResult =

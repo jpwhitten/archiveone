@@ -73,3 +73,20 @@ test('a US order never reaches Prodigi, even when Artelo fails or is off', async
   expect(off.provider).toBe('email')
   expect(prodigiCalled).toBe(false)
 })
+
+test('a failed provider passes its reason on to the manual email and logs it', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+  let received: FulfilmentOrder | undefined
+  const spyEmail: FulfilmentProvider = { name: 'email', async submit(o) { received = o; return { ok: true, provider: 'email' } } }
+  await dispatch(makeOrder('GB'), { artelo: okArtelo, prodigi: failProdigi, email: spyEmail, prodigiEnabled: true })
+  expect(received?.fallbackReason).toBe('prodigi: boom')
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('boom'))
+  log.mockRestore()
+})
+
+test('an order that was never automated carries no failure reason', async () => {
+  let received: FulfilmentOrder | undefined
+  const spyEmail: FulfilmentProvider = { name: 'email', async submit(o) { received = o; return { ok: true, provider: 'email' } } }
+  await dispatch(makeOrder('GB'), { artelo: okArtelo, prodigi: okProdigi, email: spyEmail })
+  expect(received?.fallbackReason).toBeUndefined()
+})

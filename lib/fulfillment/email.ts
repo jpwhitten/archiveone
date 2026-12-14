@@ -17,6 +17,8 @@ function itemRows(order: FulfilmentOrder): string {
     </tr>`).join('')
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 function buildHtml(order: FulfilmentOrder): string {
   const provider = getProviderForCountry(order.country)
   const total = `£${(order.total / 100).toFixed(2)}`
@@ -36,6 +38,11 @@ function buildHtml(order: FulfilmentOrder): string {
         ${provider.url ? `<a href="${provider.url}" style="font:13px ui-monospace,Menlo,monospace;color:#9fd0ff;text-decoration:none">${provider.url}</a>` : ''}
       </div>
     </td></tr>
+    ${order.fallbackReason ? `<tr><td style="padding:16px 32px 0">
+      <div style="background:#fff4d6;padding:12px 14px;font:13px ui-monospace,Menlo,monospace;line-height:1.5;word-break:break-word">
+        <strong>Automatic submission failed — fulfil this one by hand.</strong><br>${escapeHtml(order.fallbackReason)}
+      </div>
+    </td></tr>` : ''}
     <tr><td style="padding:28px 32px 8px">
       <div style="${label}">Items to fulfil</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">${itemRows(order)}</table>
