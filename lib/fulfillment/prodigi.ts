@@ -24,6 +24,19 @@ export function prodigiShippingMethod(): ProdigiShippingMethod {
   return SHIPPING_METHODS.find(m => m === wanted) ?? 'Standard'
 }
 
+// Prodigi prints JPG and PNG only. It accepts an order with any other file (e.g. TIFF) and
+// reports no issue, but the image then fails inside Prodigi and the order stalls — so
+// anything else must be stopped here and go to the manual flow instead.
+const PRINTABLE = new Set(['jpg', 'jpeg', 'png'])
+
+/** Lower-case file extension of a URL's path, or '' if it has none. */
+export function fileExtension(url: string): string {
+  let path = url
+  try { path = new URL(url).pathname } catch { /* not absolute — use as given */ }
+  const m = path.match(/\.([a-z0-9]+)$/i)
+  return m ? m[1].toLowerCase() : ''
+}
+
 /**
  * Returns a human-readable reason the order cannot be submitted to Prodigi,
  * or null if every line is mappable, has a print master, and there is an address to ship to.
@@ -35,6 +48,10 @@ export function unfulfillableReason(order: FulfilmentOrder): string | null {
   for (const line of order.lines) {
     if (!line.printFileUrl) {
       return `Missing print master for "${line.photoTitle}" (${line.size} · ${line.frame})`
+    }
+    const ext = fileExtension(line.printFileUrl)
+    if (!PRINTABLE.has(ext)) {
+      return `Print master for "${line.photoTitle}" is ${ext ? `a .${ext} file` : 'not a recognised image file'} — Prodigi only prints JPG or PNG`
     }
     if (!prodigiSpecFor(line.size, line.frame)) {
       return `No Prodigi mapping for ${line.size} · ${line.frame}`

@@ -73,6 +73,18 @@ describe('unfulfillableReason', () => {
     expect(unfulfillableReason(order({}, { city: '' }))).toMatch(/address/i)
   })
 
+  test.each(['tif', 'tiff', 'pdf', 'psd'])('flags a .%s print master', ext => {
+    expect(unfulfillableReason(order({ printFileUrl: `https://cdn.sanity.io/files/p/production/abc.${ext}` }))).toMatch(/only prints JPG or PNG/)
+  })
+
+  test('flags a print master with no file extension', () => {
+    expect(unfulfillableReason(order({ printFileUrl: 'https://cdn.example.com/master' }))).toMatch(/JPG or PNG/)
+  })
+
+  test.each(['abc.jpg', 'abc.JPEG', 'abc.png', 'abc.jpg?dl=master.jpg'])('accepts %s', file => {
+    expect(unfulfillableReason(order({ printFileUrl: `https://cdn.sanity.io/files/p/production/${file}` }))).toBeNull()
+  })
+
   test('is null for a complete order', () => {
     expect(unfulfillableReason(order())).toBeNull()
   })
