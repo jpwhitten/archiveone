@@ -1,3 +1,5 @@
+import type { FrameStyle, PrintSize } from './print-options'
+
 export interface SanityImage {
   _type: 'image'
   asset: { _ref: string; _type: 'reference' }
@@ -6,8 +8,8 @@ export interface SanityImage {
 
 export interface PrintVariant {
   _key: string
-  size: 'A4' | 'A3' | 'A2' | 'A1' | '20×20' | '30×30' | '40×40' | '50×50'
-  frame: 'Unframed' | 'Black' | 'White' | 'Natural'
+  size: PrintSize
+  frame: FrameStyle
   mount?: boolean // framed only: white mount (mat) around a smaller image
   price: number
   stripePriceId: string
