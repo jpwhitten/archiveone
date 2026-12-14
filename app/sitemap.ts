@@ -6,7 +6,10 @@ const SITE = 'https://www.archiveone.studio'
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [photos, collections] = await Promise.all([getAllPhotos(), getAllCollections()])
 
-  const staticRoutes: MetadataRoute.Sitemap = ['', '/archive', '/shop', '/about', '/wishlist'].map(path => ({
+  const staticRoutes: MetadataRoute.Sitemap = [
+    '', '/archive', '/shop', '/about', '/wishlist',
+    '/delivery', '/returns', '/privacy', '/terms',
+  ].map(path => ({
     url: `${SITE}${path}`,
     lastModified: new Date(),
     changeFrequency: 'weekly',

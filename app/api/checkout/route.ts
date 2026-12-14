@@ -3,6 +3,7 @@ import { getStripe } from '@/lib/stripe'
 import { sanityClient } from '@/lib/sanity/client'
 import { groq } from 'next-sanity'
 import { isSoldOut } from '@/lib/sold-out'
+import { SHIPPING_COUNTRY_CODES } from '@/lib/shipping-countries'
 import type { CartItem } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
@@ -41,11 +42,7 @@ export async function POST(req: Request) {
       quantity: item.quantity > 0 ? item.quantity : 1,
     })),
     shipping_address_collection: {
-      allowed_countries: [
-        'AU', 'AT', 'BE', 'CA', 'DK', 'FI', 'FR', 'DE', 'IE',
-        'IT', 'JP', 'MX', 'NL', 'NZ', 'NO', 'PL', 'PT', 'ES',
-        'SE', 'CH', 'GB', 'US',
-      ],
+      allowed_countries: SHIPPING_COUNTRY_CODES,
     },
     success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/order/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/shop`,
