@@ -1,11 +1,13 @@
 import Image from 'next/image'
 import { urlFor } from '@/lib/sanity/image'
+import { mountBorderFraction, mountImageLabel } from '@/lib/mount'
 import type { SanityImage, PrintVariant } from '@/lib/types'
 
 interface Props {
   image: SanityImage
   size: PrintVariant['size']
   frame: PrintVariant['frame']
+  mount?: boolean
   aspectRatio?: number
 }
 
@@ -65,7 +67,7 @@ function moulding(frame: PrintVariant['frame']): React.CSSProperties | null {
   }
 }
 
-export default function FramePreview({ image, size, frame, aspectRatio }: Props) {
+export default function FramePreview({ image, size, frame, mount = false, aspectRatio }: Props) {
   const src = urlFor(image).width(800).quality(90).auto('format').url()
 
   // Square sizes print 1:1 regardless of the photo's exact ratio; otherwise follow the photo.
@@ -76,11 +78,18 @@ export default function FramePreview({ image, size, frame, aspectRatio }: Props)
 
   const m = moulding(frame)
   const isUnframed = frame === 'Unframed'
-  const matPad = isUnframed ? 11 : 22
+  const hasMount = mount && !isUnframed
   const mouldPad = m ? 15 : 0
+  // Unframed: a thin paper margin around the image. Framed: the print fills the frame.
+  // Framed with a mount: the frame stays the same size and the mount covers a border,
+  // so the image shows smaller inside it.
+  const paperMargin = isUnframed ? 11 : 0
+  const matPad = hasMount ? Math.round(max * mountBorderFraction(size)) : paperMargin
+  const windowWidth = hasMount ? imgWidth - 2 * matPad : imgWidth
+  const windowHeight = hasMount ? imgHeight - 2 * matPad : imgHeight
 
   // Ideal block width at this size; capped to the container on narrow screens.
-  const blockWidth = imgWidth + 2 * (matPad + mouldPad)
+  const blockWidth = imgWidth + 2 * (paperMargin + mouldPad)
 
   // Directional cast shadow so the frame sits on the wall and catches light.
   const dropShadow = m
@@ -105,14 +114,22 @@ export default function FramePreview({ image, size, frame, aspectRatio }: Props)
           boxShadow: m ? `${m.boxShadow as string}, ${dropShadow}` : dropShadow,
         }}
       >
-        {/* Mat / mount (or thin paper margin when unframed) */}
-        <div style={{ background: '#fcfbf9', padding: matPad, boxSizing: 'border-box' }}>
-          {/* Print window — recessed below the mat for framed options */}
+        {/* Mount (when chosen), or a thin paper margin when unframed */}
+        <div
+          style={{
+            background: '#fcfbf9',
+            // Percentage padding is relative to this box's width, so the mount scales down
+            // with the frame on narrow screens.
+            padding: hasMount ? `${((matPad / imgWidth) * 100).toFixed(2)}%` : matPad,
+            boxSizing: 'border-box',
+          }}
+        >
+          {/* Print window — recessed below the mount or the frame's rebate */}
           <div
             className="relative"
             style={{
               width: '100%',
-              aspectRatio: `${imgWidth} / ${imgHeight}`,
+              aspectRatio: `${windowWidth} / ${windowHeight}`,
               boxShadow: isUnframed
                 ? 'inset 0 0 0 1px rgba(0,0,0,0.05)'
                 : 'inset 0 3px 7px -2px rgba(0,0,0,0.28), inset 0 0 0 1px rgba(0,0,0,0.06)',
@@ -123,8 +140,9 @@ export default function FramePreview({ image, size, frame, aspectRatio }: Props)
         </div>
       </div>
 
-      <p className="mt-7 text-[11px] font-mono tracking-widest uppercase text-ink/40">
+      <p className="mt-7 text-center text-[11px] font-mono tracking-widest uppercase text-ink/40">
         Shown at {SQUARE_SIZES.has(size) ? SIZE_CM[size] : `${size} · ${SIZE_CM[size]}`}
+        {hasMount && ` · image ${mountImageLabel(size)}`}
       </p>
     </div>
   )

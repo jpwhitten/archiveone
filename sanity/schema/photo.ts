@@ -45,13 +45,14 @@ export const photo = defineType({
         fields: [
           defineField({ name: 'size', type: 'string', options: { list: ['A4', 'A3', 'A2', 'A1'] }, validation: Rule => Rule.required() }),
           defineField({ name: 'frame', type: 'string', options: { list: ['Unframed', 'Black', 'White', 'Natural'] }, validation: Rule => Rule.required() }),
+          defineField({ name: 'mount', type: 'boolean', description: 'Framed with a white mount (framed variants only)' }),
           defineField({ name: 'price', type: 'number', description: 'Price in pence (e.g. 4500 = £45.00)', validation: Rule => Rule.required().min(1) }),
           defineField({ name: 'stripePriceId', type: 'string', validation: Rule => Rule.required() }),
         ],
         preview: {
-          select: { title: 'size', subtitle: 'frame', price: 'price' },
-          prepare({ title, subtitle, price }) {
-            return { title: `${title} · ${subtitle}`, subtitle: `£${(price / 100).toFixed(2)}` }
+          select: { title: 'size', subtitle: 'frame', mount: 'mount', price: 'price' },
+          prepare({ title, subtitle, mount, price }) {
+            return { title: `${title} · ${subtitle}${mount ? ' · Mount' : ''}`, subtitle: `£${(price / 100).toFixed(2)}` }
           },
         },
       })],

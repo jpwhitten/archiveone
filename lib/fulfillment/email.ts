@@ -1,5 +1,6 @@
 import { Resend } from 'resend'
 import { getProviderForCountry } from '@/lib/order-routing'
+import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
 const label = `font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a`
@@ -9,7 +10,7 @@ function itemRows(order: FulfilmentOrder): string {
     <tr>
       <td style="padding:14px 0 14px 0;border-bottom:1px solid #eee;font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;vertical-align:middle">
         ${i.photoTitle}
-        <div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:3px">${[i.size, i.frame].filter(Boolean).join(' · ')}</div>
+        <div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:3px">${variantLabel(i)}</div>
       </td>
       <td style="padding:14px 0;border-bottom:1px solid #eee;text-align:right;font:14px ui-monospace,Menlo,monospace;color:#0a0a0a;white-space:nowrap;vertical-align:middle">
         ${i.qty > 1 ? `×&nbsp;${i.qty}` : '×&nbsp;1'}
@@ -98,7 +99,7 @@ export async function notifyOwnerSubmitted(
       html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
         <p>Order <strong>${orderRef}</strong> was auto-submitted to ${providerName}${providerOrderId ? ` (${providerName} #${providerOrderId})` : ''}.</p>
         ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${escapeHtml(note)}</p>` : ''}
-        <p>${order.lines.map(l => `${l.photoTitle} — ${l.size} · ${l.frame} ×${l.qty}`).join('<br>')}</p>
+        <p>${order.lines.map(l => `${l.photoTitle} — ${variantLabel(l)} ×${l.qty}`).join('<br>')}</p>
         <p>Ship to: ${order.customerName}, ${order.addressLines.join(', ')}</p>
         ${note ? '' : `<p style="color:#666">No action needed unless ${providerName} flags an issue.</p>`}
       </div>`,

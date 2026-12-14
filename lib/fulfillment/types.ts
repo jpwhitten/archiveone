@@ -5,6 +5,7 @@ export interface FulfilmentLine {
   photoTitle: string
   size: PrintVariant['size']
   frame: PrintVariant['frame']
+  mount?: boolean
   qty: number
   printFileUrl?: string // full-res master; absent → manual fallback
   orientation?: 'Vertical' | 'Horizontal' // from the photo's aspect ratio

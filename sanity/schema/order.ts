@@ -21,6 +21,7 @@ export const order = defineType({
           defineField({ name: 'photoTitle', type: 'string' }),
           defineField({ name: 'size', type: 'string' }),
           defineField({ name: 'frame', type: 'string' }),
+          defineField({ name: 'mount', type: 'boolean' }),
           defineField({ name: 'qty', type: 'number' }),
         ],
       })],

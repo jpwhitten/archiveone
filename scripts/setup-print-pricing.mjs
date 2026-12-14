@@ -2,7 +2,7 @@
  * Set up print pricing for a photo.
  *
  * For one photo, this creates a Stripe product + a price for every size/frame
- * variant, then writes those variants into the Sanity photo and flips `forSale`
+ * variant (framed sizes twice: without and with a mount), then writes those variants into the Sanity photo and flips `forSale`
  * on — so the photo becomes purchasable in one command.
  *
  * Usage:
@@ -20,7 +20,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@sanity/client'
 import { readFileSync } from 'node:fs'
-import { PRICING, SIZES, FRAMES, SQUARE_PRICING, SQUARE_SIZES } from './pricing-matrix.mjs'
+import { SIZES, FRAMES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -83,13 +83,13 @@ async function main() {
   console.log(dryRun ? '(dry run — no changes will be made)\n' : '')
   const isSquare = photo.aspectRatio != null && Math.abs(photo.aspectRatio - 1) <= 0.06
   const sizes = isSquare ? SQUARE_SIZES : SIZES
-  const priceMatrix = isSquare ? SQUARE_PRICING : PRICING
+  const label = v => `${v.size} · ${(v.frame + (v.mount ? ' + mount' : '')).padEnd(15)}`
   console.log(`Format: ${isSquare ? 'square' : 'A-series'}\n`)
 
   if (dryRun) {
     for (const size of sizes) {
-      for (const frame of FRAMES) {
-        console.log(`  ${size} · ${frame.padEnd(8)} → ${gbp(priceMatrix[size][frame])}`)
+      for (const v of variantsFor(size)) {
+        console.log(`  ${label(v)} → ${gbp(v.price)}`)
       }
     }
     console.log('\nRun without --dry to create Stripe prices and update Sanity.')
@@ -121,9 +121,12 @@ async function main() {
   // 3. Create/reuse a price per variant
   const variants = []
   for (const size of sizes) {
-    for (const frame of FRAMES) {
-      const amount = priceMatrix[size][frame]
-      const lookupKey = `${slug}-${size}-${frame}`.toLowerCase().replace(/[^a-z0-9-]/g, '')
+    for (const v of variantsFor(size)) {
+      const { frame, mount } = v
+      const amount = v.price
+      // Unmounted keys are unchanged from before mounts existed, so existing prices are reused.
+      const lookupKey = `${slug}-${size}-${frame}${mount ? '-mount' : ''}`.toLowerCase().replace(/[^a-z0-9-]/g, '')
+      const metadata = { size, frame, ...(mount ? { mount: 'true' } : {}) }
 
       const existing = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 })
       let price = existing.data[0]
@@ -136,7 +139,7 @@ async function main() {
           unit_amount: amount,
           lookup_key: lookupKey,
           transfer_lookup_key: true,
-          metadata: { size, frame },
+          metadata,
         })
       } else if (!price) {
         price = await stripe.prices.create({
@@ -144,7 +147,7 @@ async function main() {
           currency: 'gbp',
           unit_amount: amount,
           lookup_key: lookupKey,
-          metadata: { size, frame },
+          metadata,
         })
       }
 
@@ -152,10 +155,11 @@ async function main() {
         _key: lookupKey,
         size,
         frame,
+        ...(mount ? { mount: true } : {}),
         price: amount,
         stripePriceId: price.id,
       })
-      console.log(`  ${size} · ${frame.padEnd(8)} ${gbp(amount).padStart(8)}  ${price.id}`)
+      console.log(`  ${label(v)} ${gbp(amount).padStart(8)}  ${price.id}`)
     }
   }
 

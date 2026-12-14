@@ -45,3 +45,11 @@ test('clears all items', () => {
   const state = cartReducer({ items: [item] }, { type: 'CLEAR' })
   expect(state.items).toHaveLength(0)
 })
+
+test('the same print with and without a mount are separate cart lines', () => {
+  const mounted: CartItem = { ...item, mount: true, price: 5500, stripePriceId: 'price_mount' }
+  const state = cartReducer({ items: [item] }, { type: 'ADD_ITEM', item: mounted })
+  expect(state.items).toHaveLength(2)
+  const removed = cartReducer(state, { type: 'REMOVE_ITEM', key: 'photo-1-A3-Black-mount' })
+  expect(removed.items).toEqual([item])
+})
