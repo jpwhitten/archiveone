@@ -36,6 +36,8 @@ export interface Photo {
   editionSize?: number
   editionSold: number
   variants?: PrintVariant[]
+  /** Largest size this photo may be printed at. Queries already drop larger variants. */
+  maxSize?: PrintSize
   mockupImages?: SanityImage[]
   imageAspectRatio?: number
   lqip?: string

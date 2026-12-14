@@ -1,51 +1,63 @@
 import { groq } from 'next-sanity'
 import { sanityClient } from './client'
+import { sellableVariants } from '@/lib/print-options'
 import type { Photo, Collection, SanityImage } from '@/lib/types'
 
 const photoFields = groq`
   _id, title, slug, image, description, location,
   featured, forSale, editionSize, editionSold,
-  variants, mockupImages,
+  variants, maxSize, mockupImages,
   "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
   "lqip": image.asset->metadata.lqip,
   "collections": collections[]->{ _id, title, slug }
 `
 
+/** Drops variants larger than the photo's largest print size, so no page can offer them. */
+export function withSellableVariants<T extends Pick<Photo, 'variants' | 'maxSize'>>(photo: T): T {
+  return photo.maxSize ? { ...photo, variants: sellableVariants(photo.variants, photo.maxSize) } : photo
+}
+
+async function fetchPhotos(query: string, params: Record<string, unknown> = {}): Promise<Photo[]> {
+  const photos = await sanityClient.fetch<Photo[]>(query, params)
+  return photos.map(withSellableVariants)
+}
+
 export async function getFeaturedPhotos(): Promise<Photo[]> {
-  return sanityClient.fetch(
+  return fetchPhotos(
     groq`*[_type == "photo" && featured == true] | order(orderRank) [0...20] { ${photoFields} }`
   )
 }
 
 export async function getAllPhotos(): Promise<Photo[]> {
-  return sanityClient.fetch(
+  return fetchPhotos(
     groq`*[_type == "photo"] | order(orderRank) { ${photoFields} }`
   )
 }
 
 export async function getPhotosByCollection(collectionSlug: string): Promise<Photo[]> {
-  return sanityClient.fetch(
+  return fetchPhotos(
     groq`*[_type == "photo" && $slug in collections[]->slug.current] | order(orderRank) { ${photoFields} }`,
     { slug: collectionSlug }
   )
 }
 
 export async function getShopPhotos(): Promise<Photo[]> {
-  return sanityClient.fetch(
+  return fetchPhotos(
     groq`*[_type == "photo" && forSale == true] | order(orderRank) { ${photoFields} }`
   )
 }
 
 export async function getPhotoBySlug(slug: string): Promise<Photo | null> {
-  return sanityClient.fetch(
+  const photo = await sanityClient.fetch<Photo | null>(
     groq`*[_type == "photo" && slug.current == $slug][0] { ${photoFields} }`,
     { slug }
   )
+  return photo ? withSellableVariants(photo) : null
 }
 
 export async function getRelatedPhotos(currentId: string, collectionSlugs: string[]): Promise<Photo[]> {
   if (!collectionSlugs.length) return []
-  return sanityClient.fetch(
+  return fetchPhotos(
     groq`*[_type == "photo" && forSale == true && _id != $currentId &&
       count(collections[@->slug.current in $slugs]) > 0]
       | order(orderRank) [0...4] { ${photoFields} }`,

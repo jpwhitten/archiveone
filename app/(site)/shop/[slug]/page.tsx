@@ -130,7 +130,7 @@ export default async function PrintPage({ params }: Props) {
                 Size guide
               </summary>
               <div className="mt-5">
-                <SizeGuide square={isSquarePrint} />
+                <SizeGuide square={isSquarePrint} available={photo.variants?.map(v => v.size)} />
               </div>
             </details>
           </>

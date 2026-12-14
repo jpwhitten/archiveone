@@ -20,7 +20,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@sanity/client'
 import { readFileSync } from 'node:fs'
-import { SIZES, FRAMES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
+import { SIZES, FRAMES, SQUARE_SIZES, sizesUpTo, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -71,7 +71,7 @@ const gbp = pence => `£${(pence / 100).toFixed(2)}`
 async function main() {
   // 1. Find the photo in Sanity
   const photo = await sanity.fetch(
-    `*[_type == "photo" && slug.current == $slug][0]{ _id, title, "slug": slug.current, "aspectRatio": image.asset->metadata.dimensions.aspectRatio }`,
+    `*[_type == "photo" && slug.current == $slug][0]{ _id, title, maxSize, "slug": slug.current, "aspectRatio": image.asset->metadata.dimensions.aspectRatio }`,
     { slug }
   )
   if (!photo) {
@@ -82,9 +82,16 @@ async function main() {
   console.log(`\nPhoto: ${photo.title}  (${photo.slug})`)
   console.log(dryRun ? '(dry run — no changes will be made)\n' : '')
   const isSquare = photo.aspectRatio != null && Math.abs(photo.aspectRatio - 1) <= 0.06
-  const sizes = isSquare ? SQUARE_SIZES : SIZES
+  // The photo's "Largest print size" in the Studio caps which sizes are priced.
+  const allSizes = isSquare ? SQUARE_SIZES : SIZES
+  const sizes = sizesUpTo(allSizes, photo.maxSize)
   const label = v => `${v.size} · ${(v.frame + (v.mount ? ' + mount' : '')).padEnd(15)}`
-  console.log(`Format: ${isSquare ? 'square' : 'A-series'}\n`)
+  console.log(`Format: ${isSquare ? 'square' : 'A-series'}`)
+  console.log(
+    sizes.length < allSizes.length
+      ? `Largest print size: ${photo.maxSize} — skipping ${allSizes.slice(sizes.length).join(', ')}\n`
+      : ''
+  )
 
   if (dryRun) {
     for (const size of sizes) {

@@ -17,3 +17,54 @@ describe('print options the Studio accepts', () => {
     for (const size of PRINT_SIZES) expect(PRODIGI_SIZE[size]).toBeTruthy()
   })
 })
+
+import { sellableVariants, sizeRank, withinMaxSize } from '@/lib/print-options'
+import { sizesUpTo } from '@/scripts/pricing-matrix.mjs'
+
+describe('largest print size', () => {
+  it('ranks sizes smallest first within each family', () => {
+    expect(['A4', 'A3', 'A2', 'A1'].map(sizeRank)).toEqual([0, 1, 2, 3])
+    expect(['20×20', '30×30', '40×40', '50×50'].map(sizeRank)).toEqual([0, 1, 2, 3])
+    expect(sizeRank('A0')).toBe(-1)
+  })
+
+  it('allows everything when no limit is set', () => {
+    for (const size of PRINT_SIZES) {
+      expect(withinMaxSize(size, undefined)).toBe(true)
+      expect(withinMaxSize(size, null)).toBe(true)
+      expect(withinMaxSize(size, '')).toBe(true)
+    }
+  })
+
+  it('allows sizes up to and including the limit', () => {
+    expect(['A4', 'A3', 'A2', 'A1'].filter(s => withinMaxSize(s, 'A2'))).toEqual(['A4', 'A3', 'A2'])
+    expect(['20×20', '30×30', '40×40', '50×50'].filter(s => withinMaxSize(s, '20×20'))).toEqual(['20×20'])
+  })
+
+  it('applies a limit from the other family by position', () => {
+    expect(['20×20', '30×30', '40×40', '50×50'].filter(s => withinMaxSize(s, 'A2'))).toEqual(['20×20', '30×30', '40×40'])
+    expect(['A4', 'A3', 'A2', 'A1'].filter(s => withinMaxSize(s, '30×30'))).toEqual(['A4', 'A3'])
+  })
+
+  it('ignores a limit it does not recognise rather than hiding everything', () => {
+    expect(withinMaxSize('A1', 'huge')).toBe(true)
+  })
+
+  it('filters variants, keeping every frame and mount of an allowed size', () => {
+    const variants = [
+      { size: 'A4', frame: 'Unframed' }, { size: 'A3', frame: 'Black' },
+      { size: 'A3', frame: 'Black', mount: true }, { size: 'A2', frame: 'Unframed' }, { size: 'A1', frame: 'Unframed' },
+    ]
+    expect(sellableVariants(variants, 'A3')).toEqual(variants.slice(0, 3))
+    expect(sellableVariants(variants, undefined)).toEqual(variants)
+    expect(sellableVariants(undefined, 'A3')).toBeUndefined()
+  })
+
+  it('agrees with the pricing script for every size and limit', () => {
+    for (const family of [SIZES, SQUARE_SIZES]) {
+      for (const max of [undefined, 'huge', ...PRINT_SIZES]) {
+        expect(sizesUpTo(family, max)).toEqual(family.filter((s: string) => withinMaxSize(s, max)))
+      }
+    }
+  })
+})
