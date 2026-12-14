@@ -8,6 +8,12 @@
  * Usage:
  *   node scripts/setup-print-pricing.mjs <photo-slug>
  *   node scripts/setup-print-pricing.mjs <photo-slug> --dry   (preview only, no changes)
+ *   node scripts/setup-print-pricing.mjs --all                (every photo that already has print options)
+ *   node scripts/setup-print-pricing.mjs --all --dry
+ *
+ * --all refreshes the options of photos that already have some — for example to add newly
+ * introduced variants such as mounts. It never prices a photo that has none, and it leaves
+ * each photo's forSale setting exactly as it was.
  *
  * Safety:
  *   - Refuses to run unless STRIPE_SECRET_KEY is a TEST key (sk_test_...).
@@ -38,11 +44,14 @@ function loadEnv() {
 }
 loadEnv()
 
-const slug = process.argv[2]
-const dryRun = process.argv.includes('--dry')
+const args = process.argv.slice(2)
+const dryRun = args.includes('--dry')
+const all = args.includes('--all')
+const slugArg = args.find(a => !a.startsWith('--'))
 
-if (!slug || slug.startsWith('--')) {
+if (all ? Boolean(slugArg) : !slugArg) {
   console.error('Usage: node scripts/setup-print-pricing.mjs <photo-slug> [--dry]')
+  console.error('       node scripts/setup-print-pricing.mjs --all [--dry]')
   process.exit(1)
 }
 
@@ -68,16 +77,14 @@ const sanity = createClient({
 
 const gbp = pence => `£${(pence / 100).toFixed(2)}`
 
-async function main() {
+/** Prices one photo. `markForSale` is off for --all, which must not change what is on sale. */
+async function pricePhoto(slug, { markForSale }) {
   // 1. Find the photo in Sanity
   const photo = await sanity.fetch(
     `*[_type == "photo" && slug.current == $slug][0]{ _id, title, maxSize, "slug": slug.current, "aspectRatio": image.asset->metadata.dimensions.aspectRatio }`,
     { slug }
   )
-  if (!photo) {
-    console.error(`✗ No photo found in Sanity with slug "${slug}".`)
-    process.exit(1)
-  }
+  if (!photo) throw new Error(`No photo found in Sanity with slug "${slug}".`)
 
   console.log(`\nPhoto: ${photo.title}  (${photo.slug})`)
   console.log(dryRun ? '(dry run — no changes will be made)\n' : '')
@@ -99,7 +106,6 @@ async function main() {
         console.log(`  ${label(v)} → ${gbp(v.price)}`)
       }
     }
-    console.log('\nRun without --dry to create Stripe prices and update Sanity.')
     return
   }
 
@@ -170,11 +176,45 @@ async function main() {
     }
   }
 
-  // 4. Write variants into the photo and mark it for sale
-  await sanity.patch(photo._id).set({ variants, forSale: true }).commit()
+  // 4. Write variants into the photo and, for a single photo, mark it for sale
+  await sanity.patch(photo._id).set(markForSale ? { variants, forSale: true } : { variants }).commit()
 
-  console.log(`\n✓ Wrote ${variants.length} variants to "${photo.title}" and set forSale = true.`)
-  console.log('  It should appear in the shop within ~60s (ISR revalidation).')
+  console.log(
+    `\n✓ Wrote ${variants.length} variants to "${photo.title}"${markForSale ? ' and set forSale = true' : ''}.`
+  )
+}
+
+async function main() {
+  if (!all) {
+    await pricePhoto(slugArg, { markForSale: true })
+    console.log(
+      dryRun
+        ? '\nRun without --dry to create Stripe prices and update Sanity.'
+        : '  It should appear in the shop within ~60s (ISR revalidation).'
+    )
+    return
+  }
+
+  const found = await sanity.fetch(
+    `*[_type == "photo" && count(variants) > 0 && defined(slug.current)] | order(title asc){ "slug": slug.current }`
+  )
+  const slugs = found.map(p => p.slug)
+  console.log(`${slugs.length} photo(s) already have print options.`)
+  const failed = []
+  for (const slug of slugs) {
+    try {
+      await pricePhoto(slug, { markForSale: false })
+    } catch (err) {
+      failed.push(slug)
+      console.error(`\n✗ ${slug}: ${err.message}`)
+    }
+  }
+  console.log(`\n${dryRun ? 'Previewed' : 'Updated'} ${slugs.length - failed.length} of ${slugs.length} photo(s).`)
+  if (dryRun) console.log('Run without --dry to create Stripe prices and update Sanity.')
+  if (failed.length > 0) {
+    console.error(`Failed: ${failed.join(', ')}`)
+    process.exit(1)
+  }
 }
 
 main().catch(err => {
