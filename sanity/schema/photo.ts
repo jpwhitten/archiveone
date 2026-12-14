@@ -67,7 +67,15 @@ export const photo = defineType({
       name: 'printFile',
       title: 'Print master (high-res)',
       type: 'file',
-      description: 'Full-resolution master used for printing. Separate from the web image. Required for automated fulfilment.',
+      description: 'Full-resolution master used for printing, as a JPG or PNG (not TIFF — the print lab cannot use it). Separate from the web image. Required for automated fulfilment.',
+      options: { accept: 'image/jpeg,image/png' },
+      validation: rule =>
+        rule.custom((value: { asset?: { _ref?: string } } | undefined) => {
+          // A file asset's id ends with its extension: "file-<hash>-tif".
+          const ext = value?.asset?._ref?.split('-').pop()?.toLowerCase()
+          if (!ext || ['jpg', 'jpeg', 'png'].includes(ext)) return true
+          return `This is a .${ext} file. Prodigi only prints JPG or PNG, so orders outside North America will fall back to manual fulfilment until it is replaced.`
+        }).warning(),
     }),
   ],
   preview: {
