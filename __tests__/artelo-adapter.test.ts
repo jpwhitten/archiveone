@@ -37,3 +37,7 @@ test('returns a reason for an unmapped size', () => {
 test('returns null when every line is mappable and has a master', () => {
   expect(unfulfillableReason(order())).toBeNull()
 })
+
+test('returns a reason for a mounted frame, naming the variant', () => {
+  expect(unfulfillableReason(order({ frame: 'Black', mount: true }))).toMatch(/No Artelo mapping for A4 · Black · Mount/)
+})

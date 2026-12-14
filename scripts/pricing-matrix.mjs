@@ -21,3 +21,29 @@ export const SQUARE_PRICING = {
   '40×40': { Unframed: 7500, Black: 14500, White: 14500, Natural: 15000 },
   '50×50': { Unframed: 9500, Black: 18000, White: 18000, Natural: 18500 },
 }
+
+// Extra charged for a white mount on a framed print, by size (GBP pence). Prodigi's own extra
+// cost is £0 at A4/A3 rising to £10 at A1 (before VAT). Unframed prints have no mount option.
+export const MOUNT_SURCHARGE = {
+  A4: 1000,
+  A3: 1000,
+  A2: 1500,
+  A1: 2000,
+  '20×20': 1000,
+  '30×30': 1000,
+  '40×40': 1500,
+  '50×50': 1500,
+}
+
+/** Every variant sold at a size: each frame, and each framed option again with a mount. */
+export function variantsFor(size) {
+  const base = PRICING[size] ?? SQUARE_PRICING[size]
+  const out = []
+  for (const frame of FRAMES) {
+    out.push({ size, frame, mount: false, price: base[frame] })
+    if (frame !== 'Unframed' && MOUNT_SURCHARGE[size] != null) {
+      out.push({ size, frame, mount: true, price: base[frame] + MOUNT_SURCHARGE[size] })
+    }
+  }
+  return out
+}

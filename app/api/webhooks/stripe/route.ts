@@ -9,6 +9,7 @@ import { dispatch } from '@/lib/fulfillment/dispatcher'
 import { notifyOwnerSubmitted } from '@/lib/fulfillment/email'
 import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
 import { findOrderBySession, upsertOrder } from '@/lib/sanity/orders'
+import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentLine } from '@/lib/fulfillment/types'
 
 export const dynamic = 'force-dynamic'
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
 
   // For each line item: look up the photo + the exact variant (size/frame),
   // increment limited-edition counts, and collect fulfilment details.
-  const fulfilItems: { photoId: string; photoTitle: string; size: string; frame: string; qty: number; imageUrl: string; printFileUrl?: string; orientation?: 'Vertical' | 'Horizontal'; unitPrice?: number }[] = []
+  const fulfilItems: { photoId: string; photoTitle: string; size: string; frame: string; mount: boolean; qty: number; imageUrl: string; printFileUrl?: string; orientation?: 'Vertical' | 'Horizontal'; unitPrice?: number }[] = []
   for (const item of lineItems.data) {
     const priceId = item.price?.id
     const qty = item.quantity ?? 1
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
       groq`*[_type == "photo" && $priceId in variants[].stripePriceId][0]{
         _id, title, image, editionSize, editionSold,
         "aspectRatio": image.asset->metadata.dimensions.aspectRatio,
-        "variant": variants[stripePriceId == $priceId][0]{ size, frame }
+        "variant": variants[stripePriceId == $priceId][0]{ size, frame, mount }
       }`,
       { priceId }
     )
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
       photoTitle: photo?.title ?? item.description ?? 'Unknown print',
       size: photo?.variant?.size ?? '',
       frame: photo?.variant?.frame ?? '',
+      mount: photo?.variant?.mount === true,
       qty,
       imageUrl: photo?.image ? urlFor(photo.image).width(120).height(120).fit('crop').format('jpg').url() : '',
       printFileUrl,
@@ -106,7 +108,7 @@ export async function POST(req: Request) {
       </td>
       <td style="padding:14px 0 14px 14px;border-bottom:1px solid #eee;font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;vertical-align:middle">
         ${i.photoTitle}
-        <div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:3px">${[i.size, i.frame].filter(Boolean).join(' · ')}</div>
+        <div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:3px">${variantLabel(i)}</div>
       </td>
       <td style="padding:14px 0;border-bottom:1px solid #eee;text-align:right;font:14px ui-monospace,Menlo,monospace;color:#0a0a0a;white-space:nowrap;vertical-align:middle">
         ${i.qty > 1 ? `×&nbsp;${i.qty}` : '×&nbsp;1'}
@@ -173,6 +175,7 @@ export async function POST(req: Request) {
     photoTitle: i.photoTitle,
     size: i.size as FulfilmentLine['size'],
     frame: i.frame as FulfilmentLine['frame'],
+    mount: i.mount,
     qty: i.qty,
     printFileUrl: i.printFileUrl,
     orientation: i.orientation,
@@ -221,7 +224,7 @@ export async function POST(req: Request) {
       customerName,
       customerEmail,
       shippingAddress: addressLines.join(', '),
-      items: fulfilItems.map(i => ({ photoTitle: i.photoTitle, size: i.size, frame: i.frame, qty: i.qty })),
+      items: fulfilItems.map(i => ({ photoTitle: i.photoTitle, size: i.size, frame: i.frame, ...(i.mount ? { mount: true } : {}), qty: i.qty })),
       total: session.amount_total ?? 0,
       fulfilment: automated ?? 'manual',
       arteloOrderId: automated === 'artelo' ? providerOrderId : undefined,

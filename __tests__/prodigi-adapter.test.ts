@@ -85,6 +85,10 @@ describe('unfulfillableReason', () => {
     expect(unfulfillableReason(order({ printFileUrl: `https://cdn.sanity.io/files/p/production/${file}` }))).toBeNull()
   })
 
+  test('flags a mount on an unframed print, naming the variant', () => {
+    expect(unfulfillableReason(order({ frame: 'Unframed', mount: true }))).toMatch(/No Prodigi mapping for A3 · Unframed · Mount/)
+  })
+
   test('is null for a complete order', () => {
     expect(unfulfillableReason(order())).toBeNull()
   })
@@ -118,6 +122,12 @@ describe('buildProdigiOrder', () => {
         assets: [{ printArea: 'default', url: 'https://cdn.example.com/master.jpg' }],
       }],
     })
+  })
+
+  test('a mounted line orders the mounted frame', () => {
+    const item = buildProdigiOrder(order({ mount: true })).items[0]
+    expect(item.sku).toBe('GLOBAL-CFPM-A3')
+    expect(item.attributes).toEqual({ color: 'black', mountColor: 'Snow white' })
   })
 
   test('omits optional fields that are absent', () => {

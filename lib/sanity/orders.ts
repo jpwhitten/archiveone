@@ -5,6 +5,7 @@ export interface OrderItem {
   photoTitle: string
   size: string
   frame: string
+  mount?: boolean
   qty: number
 }
 

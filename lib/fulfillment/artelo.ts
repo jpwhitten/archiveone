@@ -1,4 +1,5 @@
 import { arteloSpecFor } from './artelo-catalog'
+import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
 // Verified live against the Artelo API (see memory: artelo-api-reference).
@@ -11,10 +12,10 @@ const BASE = 'https://www.artelo.io/api/open'
 export function unfulfillableReason(order: FulfilmentOrder): string | null {
   for (const line of order.lines) {
     if (!line.printFileUrl) {
-      return `Missing print master for "${line.photoTitle}" (${line.size} · ${line.frame})`
+      return `Missing print master for "${line.photoTitle}" (${variantLabel(line)})`
     }
-    if (!arteloSpecFor(line.size, line.frame)) {
-      return `No Artelo mapping for ${line.size} · ${line.frame}`
+    if (!arteloSpecFor(line.size, line.frame, line.mount)) {
+      return `No Artelo mapping for ${variantLabel(line)}`
     }
   }
   return null

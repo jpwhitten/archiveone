@@ -10,6 +10,10 @@ export const PRODIGI_PRINT_PRODUCT = 'GLOBAL-HPR'
 // Framed: classic frame, no mount, perspex glaze. Prodigi only offers this frame with its
 // Enhanced Matte Art 200gsm paper — there is no Photo Rag option on this SKU.
 export const PRODIGI_FRAME_PRODUCT = 'GLOBAL-CFP'
+// Framed with a mount: the same frame and paper with a 2.4mm mount, which Prodigi only
+// offers in one colour. The image prints smaller inside it (see lib/mount.ts).
+export const PRODIGI_MOUNTED_FRAME_PRODUCT = 'GLOBAL-CFPM'
+export const PRODIGI_MOUNT_COLOR = 'Snow white'
 
 // Our size → Prodigi size code. Prodigi names its 20/30/40/50 cm squares by their inch size.
 export const PRODIGI_SIZE: Record<PrintVariant['size'], string> = {
@@ -36,19 +40,27 @@ export interface ProdigiItemSpec {
 }
 
 /**
- * The Prodigi SKU + attributes for a given size+frame, or null if either is unmapped
+ * The Prodigi SKU + attributes for a given size+frame(+mount), or null if it is unmapped
  * (an unmapped variant falls back to the manual email flow).
  */
 export function prodigiSpecFor(
   size: PrintVariant['size'],
-  frame: PrintVariant['frame']
+  frame: PrintVariant['frame'],
+  mount = false
 ): ProdigiItemSpec | null {
   const sizeCode = PRODIGI_SIZE[size]
   if (!sizeCode) return null
   if (frame === 'Unframed') {
-    return { sku: `${PRODIGI_PRINT_PRODUCT}-${sizeCode}`, attributes: {} }
+    // A mount only exists inside a frame.
+    return mount ? null : { sku: `${PRODIGI_PRINT_PRODUCT}-${sizeCode}`, attributes: {} }
   }
   const color = PRODIGI_FRAME_COLOR[frame]
   if (!color) return null
+  if (mount) {
+    return {
+      sku: `${PRODIGI_MOUNTED_FRAME_PRODUCT}-${sizeCode}`,
+      attributes: { color, mountColor: PRODIGI_MOUNT_COLOR },
+    }
+  }
   return { sku: `${PRODIGI_FRAME_PRODUCT}-${sizeCode}`, attributes: { color } }
 }

@@ -1,4 +1,5 @@
 import { prodigiSpecFor } from './prodigi-catalog'
+import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
 // Prodigi Print API v4.0 — https://www.prodigi.com/print-api/docs/reference/
@@ -47,14 +48,14 @@ export function unfulfillableReason(order: FulfilmentOrder): string | null {
   }
   for (const line of order.lines) {
     if (!line.printFileUrl) {
-      return `Missing print master for "${line.photoTitle}" (${line.size} · ${line.frame})`
+      return `Missing print master for "${line.photoTitle}" (${variantLabel(line)})`
     }
     const ext = fileExtension(line.printFileUrl)
     if (!PRINTABLE.has(ext)) {
       return `Print master for "${line.photoTitle}" is ${ext ? `a .${ext} file` : 'not a recognised image file'} — Prodigi only prints JPG or PNG`
     }
-    if (!prodigiSpecFor(line.size, line.frame)) {
-      return `No Prodigi mapping for ${line.size} · ${line.frame}`
+    if (!prodigiSpecFor(line.size, line.frame, line.mount)) {
+      return `No Prodigi mapping for ${variantLabel(line)}`
     }
   }
   return null
@@ -82,7 +83,7 @@ export function buildProdigiOrder(order: FulfilmentOrder) {
       },
     },
     items: order.lines.map((line, i) => {
-      const spec = prodigiSpecFor(line.size, line.frame)! // guarded by unfulfillableReason
+      const spec = prodigiSpecFor(line.size, line.frame, line.mount)! // guarded by unfulfillableReason
       return {
         merchantReference: `${order.sessionId}-${i}`,
         sku: spec.sku,

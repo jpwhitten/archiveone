@@ -37,11 +37,14 @@ export interface ArteloItemSpec {
 /**
  * The Artelo enum spec for a given size+frame, or null if either is unmapped
  * (an unmapped variant falls back to the manual email flow).
+ * Mounted frames are not mapped: Artelo's mount option has not been checked.
  */
 export function arteloSpecFor(
   size: PrintVariant['size'],
-  frame: PrintVariant['frame']
+  frame: PrintVariant['frame'],
+  mount = false
 ): ArteloItemSpec | null {
+  if (mount) return null
   const sizeCode = ARTELO_SIZE[size]
   const frameColor = ARTELO_FRAME_COLOR[frame]
   if (!sizeCode || !frameColor) return null

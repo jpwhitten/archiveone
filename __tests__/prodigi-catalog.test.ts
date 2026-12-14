@@ -23,3 +23,15 @@ test('returns null for an unmapped size or frame', () => {
   // @ts-expect-error testing an unknown frame
   expect(prodigiSpecFor('A4', 'Gold')).toBeNull()
 })
+
+test('a mounted frame maps to the mounted classic-frame SKU with the mount colour', () => {
+  expect(prodigiSpecFor('A3', 'Natural', true)).toEqual({
+    sku: 'GLOBAL-CFPM-A3',
+    attributes: { color: 'natural', mountColor: 'Snow white' },
+  })
+  expect(prodigiSpecFor('40×40', 'Black', true)?.sku).toBe('GLOBAL-CFPM-16X16')
+})
+
+test('an unframed print cannot have a mount', () => {
+  expect(prodigiSpecFor('A3', 'Unframed', true)).toBeNull()
+})

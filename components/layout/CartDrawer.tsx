@@ -5,6 +5,7 @@ import { useCart } from '@/components/cart/CartContext'
 import CartItem from '@/components/cart/CartItem'
 import { useRouter } from 'next/navigation'
 import { isSoldOut } from '@/lib/sold-out'
+import { cartItemKey } from '@/lib/types'
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, total } = useCart()
@@ -47,7 +48,7 @@ export default function CartDrawer() {
             <p className="text-sm font-mono text-ink/40 text-center py-12">Your cart is empty</p>
           ) : (
             items.map(item => (
-              <CartItem key={`${item.photoId}-${item.size}-${item.frame}`} item={item} />
+              <CartItem key={cartItemKey(item)} item={item} />
             ))
           )}
         </div>

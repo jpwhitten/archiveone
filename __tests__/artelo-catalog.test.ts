@@ -46,3 +46,8 @@ test('square sizes map to Artelo square codes', () => {
     paperType: ARTELO_PAPER,
   })
 })
+
+test('mounted frames are not mapped to Artelo, so they fall back to the manual flow', () => {
+  expect(arteloSpecFor('A3', 'Black', true)).toBeNull()
+  expect(arteloSpecFor('A3', 'Black', false)).not.toBeNull()
+})
