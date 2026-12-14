@@ -1,0 +1,31 @@
+import { openProdigiSessions, syncOrderShipping } from '@/lib/shipping-sync-live'
+import type { SyncOutcome } from '@/lib/shipping-sync'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+// Daily catch-up (see vercel.json): re-checks every Prodigi order that has not fully shipped,
+// so a missed callback or a failed email is picked up within a day.
+// Vercel sends "Authorization: Bearer <CRON_SECRET>" when that variable is set; without it
+// this route stays switched off rather than open to anyone.
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return new Response('CRON_SECRET not set', { status: 503 })
+  if (req.headers.get('authorization') !== `Bearer ${secret}`) {
+    return new Response('Unauthorized', { status: 401 })
+  }
+
+  const sessions = await openProdigiSessions()
+  const outcomes: Record<string, number> = {}
+  for (const sessionId of sessions) {
+    let outcome: SyncOutcome | 'error'
+    try {
+      outcome = await syncOrderShipping(sessionId)
+    } catch (err) {
+      console.error(`Shipping catch-up failed for ${sessionId}:`, err)
+      outcome = 'error'
+    }
+    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1
+  }
+  return Response.json({ checked: sessions.length, outcomes })
+}

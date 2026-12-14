@@ -20,7 +20,7 @@ export interface OrderRecord {
   fulfilment: 'artelo' | 'prodigi' | 'manual'
   arteloOrderId?: string
   prodigiOrderId?: string
-  status: 'submitted' | 'manual' | 'failed'
+  status: 'submitted' | 'manual' | 'failed' | 'shipped' | 'cancelled'
 }
 
 // Order ids contain a dot ("order.<session>"), which keeps them out of the public dataset —
