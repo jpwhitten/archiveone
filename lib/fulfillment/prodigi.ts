@@ -1,4 +1,5 @@
 import { prodigiSpecFor } from './prodigi-catalog'
+import { prodigiCallbackUrl } from './prodigi-tracking'
 import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
@@ -64,8 +65,11 @@ export function unfulfillableReason(order: FulfilmentOrder): string | null {
 /** The POST /Orders request body. Call only after unfulfillableReason() returned null. */
 export function buildProdigiOrder(order: FulfilmentOrder) {
   const currency = order.currency || 'GBP'
+  // Where Prodigi reports progress; this is what triggers the customer's tracking email.
+  const callbackUrl = prodigiCallbackUrl(order.sessionId)
   return {
     merchantReference: order.sessionId,
+    ...(callbackUrl ? { callbackUrl } : {}),
     // Stripe retries webhooks; Prodigi returns the original order for a repeated key
     // instead of printing twice.
     idempotencyKey: order.sessionId,

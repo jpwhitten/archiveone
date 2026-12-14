@@ -68,11 +68,15 @@ export default function DeliveryPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Where is my order?">
+      <PolicySection title="Tracking your order">
         <p>
-          Email <ContactLink /> with the order reference from your confirmation email and we will
-          check on it for you. If a parcel has not arrived within 15 working days, tell us and we
-          will put it right.
+          When your print leaves the lab we email you the courier and tracking number. Prints in
+          the same order can ship separately, in which case you get an email for each parcel.
+        </p>
+        <p>
+          Not heard from us, or has a parcel not arrived within 15 working days? Email{' '}
+          <ContactLink /> with the order reference from your confirmation email and we will check
+          on it and put it right.
         </p>
       </PolicySection>
     </PolicyPage>

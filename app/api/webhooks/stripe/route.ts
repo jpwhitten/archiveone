@@ -10,6 +10,7 @@ import { notifyOwnerSubmitted } from '@/lib/fulfillment/email'
 import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
 import { findOrderBySession, upsertOrder } from '@/lib/sanity/orders'
 import { variantLabel } from '@/lib/types'
+import { orderRefFor } from '@/lib/order-ref'
 import type { FulfilmentOrder, FulfilmentLine } from '@/lib/fulfillment/types'
 
 export const dynamic = 'force-dynamic'
@@ -98,7 +99,7 @@ export async function POST(req: Request) {
     address?.country,
   ].filter((v): v is string => Boolean(v))
   const total = `£${((session.amount_total ?? 0) / 100).toFixed(2)}`
-  const orderRef = (session.id ?? '').slice(-8).toUpperCase()
+  const orderRef = orderRefFor(session.id ?? '')
 
   const label = `font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a`
   const itemRows = fulfilItems.map(i => `

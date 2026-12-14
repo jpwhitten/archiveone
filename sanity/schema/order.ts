@@ -30,7 +30,32 @@ export const order = defineType({
     defineField({ name: 'fulfilment', type: 'string', options: { list: ['artelo', 'prodigi', 'manual'] } }),
     defineField({ name: 'arteloOrderId', type: 'string' }),
     defineField({ name: 'prodigiOrderId', type: 'string' }),
-    defineField({ name: 'status', type: 'string', options: { list: ['submitted', 'manual', 'failed'] } }),
+    defineField({ name: 'status', type: 'string', options: { list: ['submitted', 'manual', 'failed', 'shipped', 'cancelled'] } }),
+    defineField({
+      name: 'shipments',
+      description: 'Filled in automatically when Prodigi ships a parcel.',
+      type: 'array',
+      of: [defineArrayMember({
+        type: 'object',
+        fields: [
+          defineField({ name: 'carrier', type: 'string' }),
+          defineField({ name: 'service', type: 'string' }),
+          defineField({ name: 'trackingNumber', type: 'string' }),
+          defineField({ name: 'trackingUrl', type: 'url' }),
+          defineField({ name: 'dispatchedAt', type: 'datetime' }),
+          defineField({ name: 'customerNotified', title: 'Tracking email sent', type: 'boolean' }),
+        ],
+        preview: {
+          select: { title: 'trackingNumber', carrier: 'carrier', notified: 'customerNotified' },
+          prepare({ title, carrier, notified }: { title?: string; carrier?: string; notified?: boolean }) {
+            return {
+              title: title || 'No tracking number',
+              subtitle: [carrier, notified ? 'customer emailed' : 'customer not emailed'].filter(Boolean).join(' · '),
+            }
+          },
+        },
+      })],
+    }),
   ],
   orderings: [{ name: 'newest', title: 'Newest', by: [{ field: 'createdAt', direction: 'desc' }] }],
   preview: {
