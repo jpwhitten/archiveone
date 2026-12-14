@@ -14,8 +14,8 @@ export default function PrivacyPage() {
           <p>
             This page explains what personal information Archive Nº1 collects when you use this
             site, what we do with it and who we share it with. We collect only what we need to take
-            your order and get a print to you. We do not sell your information and we do not use it
-            for advertising.
+            your order and get a print to you. We do not sell your information, and we only email
+            you about new work if you ask us to.
           </p>
           <p>
             Archive Nº1 is responsible for the information described here. Contact us about any of
@@ -35,6 +35,10 @@ export default function PrivacyPage() {
             card details go straight to Stripe and never reach us.
           </li>
           <li>
+            <strong className="font-medium">When you sign up for emails:</strong> your email
+            address.
+          </li>
+          <li>
             <strong className="font-medium">When you email us:</strong> whatever you choose to
             send.
           </li>
@@ -50,12 +54,14 @@ export default function PrivacyPage() {
         <ul>
           <li>To make and deliver your order, and to email you about it.</li>
           <li>To answer your questions and sort out problems with an order.</li>
+          <li>To email you about new prints, if you signed up for that.</li>
           <li>To keep the accounting and tax records the law requires.</li>
           <li>To understand how the site is used so we can improve it.</li>
         </ul>
         <p>
           Our legal bases are our contract with you (your order), our legal obligations (tax
-          records) and our legitimate interest in running and improving the shop.
+          records), your consent (the email list) and our legitimate interest in running and
+          improving the shop.
         </p>
       </PolicySection>
 
@@ -67,7 +73,7 @@ export default function PrivacyPage() {
             Our print partners, Prodigi and Artelo, who receive your name, delivery address and
             email address so they and their couriers can make and deliver your print.
           </li>
-          <li>Resend, to send your order emails.</li>
+          <li>Resend, to send your order emails and, if you signed up, our emails about new work.</li>
           <li>Sanity, where our order records are stored.</li>
           <li>Vercel, which hosts this site and provides its visit statistics.</li>
         </ul>
@@ -75,6 +81,18 @@ export default function PrivacyPage() {
           Some of these companies store information outside the country you live in, including in
           the United States. Where they do, they rely on recognised legal safeguards for
           international transfers.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Emails about new work">
+        <p>
+          If you sign up using the form at the foot of the site, we add your email address to our
+          mailing list and send you an occasional email when new prints are added. Buying a print
+          does not add you to the list.
+        </p>
+        <p>
+          You can leave at any time with the unsubscribe link in any of those emails, or by
+          emailing <ContactLink />. We keep your address on the list until you do.
         </p>
       </PolicySection>
 
