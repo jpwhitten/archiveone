@@ -26,8 +26,16 @@ const HUMAN_CM = 170
 const PX_PER_MM = 280 / 841 // fixed: A1's 841mm height = 280px
 const humanH = HUMAN_CM * 10 * PX_PER_MM
 
-export default function SizeGuide({ square = false }: { square?: boolean }) {
-  const sizes = square ? SQUARE_SIZES : A_SIZES
+interface Props {
+  square?: boolean
+  /** Sizes this photo is sold in. Others are left out of the guide. Omit to show them all. */
+  available?: string[]
+}
+
+export default function SizeGuide({ square = false, available }: Props) {
+  const family = square ? SQUARE_SIZES : A_SIZES
+  const offered = available ? family.filter(s => available.includes(s.name)) : family
+  const sizes = offered.length > 0 ? offered : family
   const boxW = sizes[0].w * PX_PER_MM
   const boxH = sizes[0].h * PX_PER_MM
 

@@ -5,10 +5,8 @@ import FramePreview from './FramePreview'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey } from '@/lib/types'
 import { mountImageLabel } from '@/lib/mount'
+import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES } from '@/lib/print-options'
 import type { Photo, PrintVariant } from '@/lib/types'
-
-const SIZES: PrintVariant['size'][] = ['A4', 'A3', 'A2', 'A1', '20×20', '30×30', '40×40', '50×50']
-const FRAMES: PrintVariant['frame'][] = ['Unframed', 'Black', 'White', 'Natural']
 
 interface Props {
   photo: Photo

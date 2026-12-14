@@ -3,6 +3,7 @@
 import { useWishlist } from '@/components/wishlist/WishlistContext'
 import { useEffect, useState } from 'react'
 import { sanityClient } from '@/lib/sanity/client'
+import { withSellableVariants } from '@/lib/sanity/queries'
 import { groq } from 'next-sanity'
 import ProductCard from '@/components/shop/ProductCard'
 import type { Photo } from '@/lib/types'
@@ -17,12 +18,12 @@ export default function WishlistPage() {
       .fetch<Photo[]>(
         groq`*[_type == "photo" && _id in $ids] {
           _id, title, slug, image, location, forSale,
-          editionSize, editionSold, variants,
+          editionSize, editionSold, variants, maxSize,
           "collections": collections[]->{ _id, title, slug }
         }`,
         { ids }
       )
-      .then(setPhotos)
+      .then(found => setPhotos(found.map(withSellableVariants)))
   }, [ids])
 
   return (

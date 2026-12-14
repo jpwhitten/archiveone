@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useCart } from '@/components/cart/CartContext'
 import CartItem from '@/components/cart/CartItem'
 import { useRouter } from 'next/navigation'
@@ -11,6 +11,7 @@ export default function CartDrawer() {
   const { items, isOpen, closeCart, total } = useCart()
   const router = useRouter()
   const soldOut = isSoldOut()
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? 'hidden' : ''
@@ -19,13 +20,19 @@ export default function CartDrawer() {
 
   async function handleCheckout() {
     if (soldOut) return
-    const res = await fetch('/api/checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items }),
-    })
-    const { url } = await res.json()
-    if (url) router.push(url)
+    setCheckoutError(null)
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      })
+      const { url, error } = await res.json()
+      if (url) router.push(url)
+      else setCheckoutError(error || 'Checkout could not be started. Please try again.')
+    } catch {
+      setCheckoutError('Checkout could not be started. Please try again.')
+    }
   }
 
   return (
@@ -59,6 +66,9 @@ export default function CartDrawer() {
               <span className="text-sm font-mono">Total</span>
               <span className="text-sm font-mono">£{(total / 100).toFixed(2)}</span>
             </div>
+            {checkoutError && (
+              <p role="alert" className="mb-4 text-xs leading-relaxed text-red-700">{checkoutError}</p>
+            )}
             <button
               onClick={handleCheckout}
               disabled={soldOut}

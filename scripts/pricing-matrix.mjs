@@ -47,3 +47,15 @@ export function variantsFor(size) {
   }
   return out
 }
+
+/**
+ * The sizes from `sizes` (smallest first) that are no larger than `maxSize`.
+ * No limit, or one this script does not know, means all of them. The limit is compared by
+ * position, so "A2" on a square photo allows up to 40×40 — the same rule the site applies
+ * (lib/print-options.ts); a test checks the two agree.
+ */
+export function sizesUpTo(sizes, maxSize) {
+  if (!maxSize) return sizes
+  const rank = Math.max(SIZES.indexOf(maxSize), SQUARE_SIZES.indexOf(maxSize))
+  return rank < 0 ? sizes : sizes.slice(0, rank + 1)
+}

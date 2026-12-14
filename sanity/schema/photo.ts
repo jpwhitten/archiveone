@@ -59,6 +59,14 @@ export const photo = defineType({
       })],
     }),
     defineField({
+      name: 'maxSize',
+      title: 'Largest print size',
+      type: 'string',
+      options: { list: [...PRINT_SIZES] },
+      description:
+        'Leave blank to offer every size. Set it when the print master is too small for the bigger sizes: larger sizes disappear from the shop straight away. For full quality the master\'s long side should be at least — A4: 3,510 px · A3: 4,960 px · A2: 7,015 px · A1: 9,930 px. Square — 20 cm: 2,400 px · 30 cm: 3,600 px · 40 cm: 4,800 px · 50 cm: 6,000 px.',
+    }),
+    defineField({
       name: 'mockupImages',
       title: 'Room Mockup Images',
       type: 'array',
