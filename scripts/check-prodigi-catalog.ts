@@ -55,7 +55,7 @@ interface Product {
 }
 interface Cost { amount: string; currency: string }
 interface Quote {
-  costSummary?: { items?: Cost; shipping?: Cost }
+  costSummary?: { items?: Cost; shipping?: Cost; totalTax?: Cost }
   shipments?: { fulfillmentLocation?: { countryCode?: string } }[]
 }
 
@@ -101,7 +101,7 @@ async function main() {
   }
 
   // 2. Each variant: attribute check + quote.
-  console.log(`\n  ${'Variant'.padEnd(18)} ${'Retail'.padStart(8)} ${'Print'.padStart(8)} ${'Ship'.padStart(7)} ${'Left'.padStart(8)}  Made in`)
+  console.log(`\n  ${'Variant'.padEnd(18)} ${'Retail'.padStart(8)} ${'Print'.padStart(8)} ${'Ship'.padStart(7)} ${'Tax'.padStart(7)} ${'Left'.padStart(8)}  Made in`)
   let problems = 0
   for (const size of sizes) {
     for (const frame of frames) {
@@ -135,15 +135,16 @@ async function main() {
       const q = quote.data?.quotes?.[0]
       const print = toPence(q?.costSummary?.items)
       const ship = toPence(q?.costSummary?.shipping)
+      const tax = toPence(q?.costSummary?.totalTax) || 0 // VAT/sales tax Prodigi adds on top
       const retail = priceOf[size]?.[frame]
       if (quote.status !== 200 || !q || Number.isNaN(print) || Number.isNaN(ship)) {
         issues.push(`no quote (${quote.status}: ${quote.text.slice(0, 120)})`)
         console.log(`  ${label} ${gbp(retail).padStart(8)}`)
       } else {
         const stripeFee = Math.round(retail * 0.015) + 25
-        const left = retail - print - ship - stripeFee
+        const left = retail - print - ship - tax - stripeFee
         const labs = [...new Set((q.shipments ?? []).map(s => s.fulfillmentLocation?.countryCode).filter(Boolean))].join(', ')
-        console.log(`  ${label} ${gbp(retail).padStart(8)} ${gbp(print).padStart(8)} ${gbp(ship).padStart(7)} ${gbp(left).padStart(8)}  ${labs}`)
+        console.log(`  ${label} ${gbp(retail).padStart(8)} ${gbp(print).padStart(8)} ${gbp(ship).padStart(7)} ${gbp(tax).padStart(7)} ${gbp(left).padStart(8)}  ${labs}`)
         if (left <= 0) issues.push('sells at a loss')
       }
       for (const issue of issues) console.log(`  ${''.padEnd(18)} ⚠ ${issue}`)
@@ -151,7 +152,7 @@ async function main() {
     }
   }
 
-  console.log(`\n  "Left" = retail − print − shipping − Stripe fee (~1.5% + 25p), before any tax Prodigi adds.`)
+  console.log(`\n  "Left" = retail − print − shipping − tax Prodigi charges − Stripe fee (~1.5% + 25p).`)
   if (problems > 0) {
     console.log(`\n✗ ${problems} variant(s) need attention — fix lib/fulfillment/prodigi-catalog.ts (or the prices) before enabling Prodigi.\n`)
     process.exit(1)

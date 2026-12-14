@@ -1,19 +1,17 @@
 import type { PrintVariant } from '@/lib/types'
 
 // Prodigi specifies a product by a SKU plus per-item attributes (e.g. frame colour).
-// We sell giclée prints on Hahnemühle Photo Rag, unframed or in a classic frame.
-//
-// ⚠ These SKUs follow Prodigi's `GLOBAL-<product>-<size>` naming but have NOT yet been
-// checked against a live account. Run `npm run check-prodigi` (needs PRODIGI_API_KEY)
-// before setting PRODIGI_ENABLED=true — it looks every SKU up in Prodigi's catalogue and
-// quotes it. A wrong SKU is rejected by Prodigi and the order falls back to the manual email.
+// All 32 size/frame combinations below were checked against Prodigi's live catalogue on
+// 2026-12-14 with `npm run check-prodigi` — re-run it after changing anything here.
+// A SKU Prodigi doesn't know is rejected and the order falls back to the manual email.
 
-// Unframed: Hahnemühle Photo Rag fine-art print.
+// Unframed: Hahnemühle Photo Rag 308gsm giclée print.
 export const PRODIGI_PRINT_PRODUCT = 'GLOBAL-HPR'
-// Framed: classic frame, no mount.
+// Framed: classic frame, no mount, perspex glaze. Prodigi only offers this frame with its
+// Enhanced Matte Art 200gsm paper — there is no Photo Rag option on this SKU.
 export const PRODIGI_FRAME_PRODUCT = 'GLOBAL-CFP'
 
-// Our size → Prodigi size code. Squares use the nearest inch size (as with Artelo).
+// Our size → Prodigi size code. Prodigi names its 20/30/40/50 cm squares by their inch size.
 export const PRODIGI_SIZE: Record<PrintVariant['size'], string> = {
   A4: 'A4',
   A3: 'A3',
