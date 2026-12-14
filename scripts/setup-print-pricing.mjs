@@ -66,7 +66,8 @@ if (!stripeKey.startsWith('sk_test_')) {
   process.exit(1)
 }
 
-const stripe = new Stripe(stripeKey)
+// The fetch-based client follows the machine's proxy settings; Stripe's default one does not.
+const stripe = new Stripe(stripeKey, { httpClient: Stripe.createFetchHttpClient() })
 const sanity = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
   dataset: process.env.NEXT_PUBLIC_SANITY_DATASET ?? 'production',
