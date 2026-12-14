@@ -230,6 +230,11 @@ export async function POST(req: Request) {
     })
   } catch (err) {
     console.error('Order upsert failed:', err)
+    // The print order itself is unaffected, but say so in the owner notice — otherwise a
+    // missing order record goes unnoticed.
+    providerNote = [providerNote, `The order record was NOT saved to Sanity: ${String(err).slice(0, 300)}`]
+      .filter(Boolean)
+      .join(' ')
   }
 
   // On automated success, send the owner a short "submitted" notice.

@@ -97,7 +97,7 @@ export async function notifyOwnerSubmitted(
       subject: `${note ? '⚠️' : '✅'} Submitted to ${providerName} — ${order.customerName} · Ref ${orderRef}`,
       html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
         <p>Order <strong>${orderRef}</strong> was auto-submitted to ${providerName}${providerOrderId ? ` (${providerName} #${providerOrderId})` : ''}.</p>
-        ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${note}</p>` : ''}
+        ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${escapeHtml(note)}</p>` : ''}
         <p>${order.lines.map(l => `${l.photoTitle} — ${l.size} · ${l.frame} ×${l.qty}`).join('<br>')}</p>
         <p>Ship to: ${order.customerName}, ${order.addressLines.join(', ')}</p>
         ${note ? '' : `<p style="color:#666">No action needed unless ${providerName} flags an issue.</p>`}

@@ -1,5 +1,5 @@
 import { groq } from 'next-sanity'
-import { sanityClient, sanityWriteClient } from './client'
+import { sanityWriteClient } from './client'
 
 export interface OrderItem {
   photoTitle: string
@@ -22,8 +22,10 @@ export interface OrderRecord {
   status: 'submitted' | 'manual' | 'failed'
 }
 
+// Order ids contain a dot ("order.<session>"), which keeps them out of the public dataset —
+// good, they hold customer details — but also means only a client with a token can read them.
 export async function findOrderBySession(sessionId: string): Promise<{ _id: string; arteloOrderId?: string; prodigiOrderId?: string } | null> {
-  return sanityClient.fetch(
+  return sanityWriteClient.fetch(
     groq`*[_type == "order" && sessionId == $sessionId][0]{ _id, arteloOrderId, prodigiOrderId }`,
     { sessionId }
   )

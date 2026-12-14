@@ -23,6 +23,14 @@ export default defineConfig({
               context,
             }),
             S.documentTypeListItem('collection').title('Collections'),
+            S.divider(),
+            S.listItem()
+              .title('Orders')
+              .child(
+                S.documentTypeList('order')
+                  .title('Orders')
+                  .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+              ),
           ]),
     }),
     visionTool(),
