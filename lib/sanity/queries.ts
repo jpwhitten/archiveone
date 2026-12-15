@@ -1,6 +1,7 @@
 import { groq } from 'next-sanity'
 import { sanityClient } from './client'
 import { sellableVariants } from '@/lib/print-options'
+import { usesCrop } from '@/lib/print-crop'
 import type { Photo, Collection, SanityImage } from '@/lib/types'
 
 // A moved crop counts only while the print file it was cut from is still the photo's master;
@@ -108,12 +109,28 @@ export async function getCollectionBySlug(slug: string): Promise<Collection | nu
   )
 }
 
+/**
+ * The file a variant prints from: the photo's moved crop when the variant is in the family the
+ * crop was cut for, otherwise the whole master (a 3:2 print of a 3:2 photo needs no cut).
+ */
 export async function getPrintFileUrlByPriceId(priceId: string): Promise<string | undefined> {
-  const res = await sanityClient.fetch<{ url?: string } | null>(
+  const res = await sanityClient.fetch<{
+    master?: string
+    crop?: string
+    size?: string
+    sizes?: string[]
+    ratio?: number
+  } | null>(
     groq`*[_type == "photo" && $priceId in variants[].stripePriceId][0]{
-      "url": select(${appliedCrop} => printCrop.file.asset->url, printFile.asset->url)
+      "master": printFile.asset->url,
+      "crop": select(${appliedCrop} => printCrop.file.asset->url),
+      "size": variants[stripePriceId == $priceId][0].size,
+      "sizes": variants[].size,
+      "ratio": image.asset->metadata.dimensions.aspectRatio
     }`,
     { priceId }
   )
-  return res?.url ?? undefined
+  if (!res) return undefined
+  if (res.crop && res.size && usesCrop(res.size, res.ratio, res.sizes)) return res.crop
+  return res.master ?? undefined
 }

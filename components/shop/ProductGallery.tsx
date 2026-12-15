@@ -5,6 +5,7 @@ import FramePreview from './FramePreview'
 import ZoomableImage from './ZoomableImage'
 import { usePrintChoice } from './PrintChoice'
 import WishlistButton from '@/components/wishlist/WishlistButton'
+import { usesCrop } from '@/lib/print-crop'
 import type { Photo } from '@/lib/types'
 
 interface Props {
@@ -48,7 +49,7 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
     }
   }, [choice])
 
-  const preview = { image: photo.image, size, frame, mount, aspectRatio: photo.imageAspectRatio, trim: photo.printTrim, panelRatio }
+  const preview = { image: photo.image, size, frame, mount, aspectRatio: photo.imageAspectRatio, trim: usesCrop(size, photo.imageAspectRatio, photo.variants?.map(v => v.size)) ? photo.printTrim : undefined, panelRatio }
 
   return (
     <div className="mx-auto w-full max-w-lg md:sticky md:top-28 md:max-w-none">

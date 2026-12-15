@@ -1,8 +1,9 @@
 // Every size and frame a print variant can have. The Studio only accepts these values, so a
 // size added to the pricing matrix must be added here too (a test checks they match).
 
-// Each family runs smallest to largest. A photo is sold in one family, picked by its shape:
-// square photos in squares, 3:2 photos (most camera frames) in 3:2, everything else in A sizes.
+// Each family runs smallest to largest. A photo's family is picked by its shape: square photos
+// in squares, everything else in A sizes. 3:2 photos (most camera frames) are sold in 3:2, which
+// prints the whole frame, and in A sizes as well.
 export const A_SIZES = ['A4', 'A3', 'A2', 'A1'] as const
 export const SQUARE_SIZES = ['20×20', '30×30', '40×40', '50×50'] as const
 export const RATIO_3_2_SIZES = ['20×30', '30×45', '40×60', '50×75'] as const
@@ -28,13 +29,23 @@ export function sizeFamily(size: string | undefined | null): SizeFamily | null {
   return null
 }
 
-/** The family a photo is sold in, from its variants' sizes. A sizes when there are none. */
+/** The first family a photo is sold in, from its variants' sizes. A sizes when there are none. */
 export function familyOf(sizes: (string | undefined | null)[] | undefined): SizeFamily {
   for (const size of sizes ?? []) {
     const family = sizeFamily(size)
     if (family) return family
   }
   return 'a'
+}
+
+/** Every family a photo is sold in, in the order its variants list them. A sizes when there are none. */
+export function familiesOf(sizes: (string | undefined | null)[] | undefined): SizeFamily[] {
+  const families: SizeFamily[] = []
+  for (const size of sizes ?? []) {
+    const family = sizeFamily(size)
+    if (family && !families.includes(family)) families.push(family)
+  }
+  return families.length > 0 ? families : ['a']
 }
 
 /** Long edge over short edge of the paper in each family. */

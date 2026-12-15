@@ -18,7 +18,7 @@ describe('print options the Studio accepts', () => {
   })
 })
 
-import { familyOf, sellableVariants, sizeFamily, sizeRank, withinMaxSize } from '@/lib/print-options'
+import { familiesOf, familyOf, sellableVariants, sizeFamily, sizeRank, withinMaxSize } from '@/lib/print-options'
 import { sizesUpTo } from '@/scripts/pricing-matrix.mjs'
 
 describe('largest print size', () => {
@@ -82,6 +82,8 @@ describe('size families', () => {
     expect(familyOf([undefined, '20×20'])).toBe('square')
     expect(familyOf([])).toBe('a')
     expect(familyOf(undefined)).toBe('a')
+    expect(familiesOf(['20×30', '40×60', 'A4', undefined, 'A2'])).toEqual(['3:2', 'a'])
+    expect(familiesOf(undefined)).toEqual(['a'])
   })
 
   it('ranks 3:2 sizes by position, so an A-size limit carries over', () => {

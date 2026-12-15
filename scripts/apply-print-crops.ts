@@ -22,8 +22,7 @@ import { createClient } from '@sanity/client'
 import sharp from 'sharp'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CENTRED, cropAxis, isFullRect, sheetRatio, trimFor, type CropRect } from '../lib/print-crop'
-import { familyOf, type SizeFamily } from '../lib/print-options'
+import { CENTRED, cropAxis, cropFamily, isFullRect, sheetRatio, trimFor, type CropRect } from '../lib/print-crop'
 import { SANITY_DATASET, SANITY_PROJECT_ID } from '../lib/sanity/config'
 
 function loadEnv() {
@@ -86,12 +85,14 @@ export function pixelRect(rect: CropRect, width: number, height: number) {
   }
 }
 
-async function cut(master: Buffer, extension: string, position: number, family: SizeFamily) {
+async function cut(master: Buffer, extension: string, position: number, sizes: string[] | undefined) {
   const source = await sharp(master, { limitInputPixels: false }).metadata()
   // Measured the right way up, whatever way round the camera stored it.
   const width = source.autoOrient?.width ?? source.width
   const height = source.autoOrient?.height ?? source.height
   const ratio = width / height
+  // Cut for the family that crops the photo: on a 3:2 photo also sold in A sizes, the A sizes.
+  const family = cropFamily(ratio, sizes)
   const trim = trimFor(ratio, sheetRatio(ratio, family), position)
   const px = pixelRect(trim, width, height)
 
@@ -105,6 +106,7 @@ async function cut(master: Buffer, extension: string, position: number, family: 
     buffer: await image.toBuffer(),
     width,
     height,
+    family,
     px,
     // What was really cut, after rounding to whole pixels.
     rect: { left: px.left / width, top: px.top / height, width: px.width / width, height: px.height / height },
@@ -179,14 +181,13 @@ async function main() {
         continue
       }
 
-      const family = familyOf(photo.sizes)
       const res = await fetch(photo.master.url)
       if (!res.ok) throw new Error(`could not download the master (${res.status})`)
       const master = Buffer.from(await res.arrayBuffer())
-      const result = await cut(master, extension, wanted, family)
+      const result = await cut(master, extension, wanted, photo.sizes)
       const ratio = result.width / result.height
 
-      if (!cropAxis(ratio, sheetRatio(ratio, family)) || isFullRect(result.rect)) {
+      if (!cropAxis(ratio, sheetRatio(ratio, result.family)) || isFullRect(result.rect)) {
         console.log(`${label} position ${wanted} set, but the master is the paper's shape: nothing to move → skipped`)
         continue
       }
