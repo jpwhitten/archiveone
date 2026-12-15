@@ -96,3 +96,13 @@ test('a mounted 3:2 print goes in the bigger frame whose mat opening is 3:2', ()
   expect(arteloSpecFor('30×45', 'Black', true)).toBeNull()
   expect(arteloSpecFor('20×30', 'Unframed', true)).toBeNull()
 })
+
+test('4:5 and 3:4 sizes, with 3:4 mats in frames whose opening is 3:4', () => {
+  expect(arteloSpecFor('20×25', 'Black')?.size).toBe('x8x10')
+  expect(arteloSpecFor('30×40', 'Natural', true)).toMatchObject({ size: 'x16x24', includeMats: true })
+  expect(arteloSpecFor('45×60', 'Gallery Black', true)).toMatchObject({ size: 'x24x30', frameColor: 'BlackPremiumOak' })
+  expect(arteloSpecFor('40×50', 'Metal Gold')?.size).toBe('x16x20')
+  expect(arteloSpecFor('60×75', 'Metal Gold')).toBeNull()
+  expect(arteloSpecFor('45×60', 'Metal Silver', true)).toBeNull()
+  expect(arteloSpecFor('40×50', 'Black', true)).toBeNull()
+})

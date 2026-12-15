@@ -18,6 +18,13 @@ export const MOUNT_IMAGE_CM: Record<PrintVariant['size'], { w: number; h: number
   '30×45': { w: 30, h: 45 },
   '40×60': { w: 40, h: 60 },
   '50×75': { w: 50, h: 75 },
+  // So do 3:4 prints; 4:5 prints have no mount (no 4:5 opening at Prodigi).
+  '20×25': { w: 20, h: 25 },
+  '40×50': { w: 40, h: 50 },
+  '60×75': { w: 60, h: 75 },
+  '30×40': { w: 30, h: 40 },
+  '45×60': { w: 45, h: 60 },
+  '60×80': { w: 60, h: 80 },
 }
 
 // Outer (paper) size in cm, short edge first.
@@ -34,6 +41,12 @@ export const PAPER_CM: Record<PrintVariant['size'], { w: number; h: number }> = 
   '30×45': { w: 30, h: 45 },
   '40×60': { w: 40, h: 60 },
   '50×75': { w: 50, h: 75 },
+  '20×25': { w: 20, h: 25 },
+  '40×50': { w: 40, h: 50 },
+  '60×75': { w: 60, h: 75 },
+  '30×40': { w: 30, h: 40 },
+  '45×60': { w: 45, h: 60 },
+  '60×80': { w: 60, h: 80 },
 }
 
 interface Cm {
@@ -42,10 +55,11 @@ interface Cm {
 }
 
 /**
- * A mounted 3:2 print goes in a bigger frame whose mount opening is 3:2, so the picture stays
- * the size chosen. The frames differ a little between the two makers (see the catalogues in
- * lib/fulfillment): Prodigi's are metric; Artelo's are inch sizes with the opening cut 1/8″
- * small. 30×45 has no such frame and is not sold mounted.
+ * A mounted 3:2 or 3:4 print goes in a bigger frame whose mount opening is the print's shape,
+ * so the picture stays the size chosen. The frames differ a little between the two makers (see
+ * the catalogues in lib/fulfillment): Prodigi's are metric; Artelo's are inch sizes with the
+ * opening cut 1/8″ small, and its mats are uneven (a 30×40 shows in a 2:3 frame). Sizes with
+ * no such frame at both makers (30×45, 60×80, and all 4:5) are not sold mounted.
  */
 export const MOUNTED_FRAME_CM: Partial<Record<PrintVariant['size'], Record<DeliveryRegion, { frame: Cm; image: Cm }>>> = {
   '20×30': {
@@ -60,9 +74,17 @@ export const MOUNTED_FRAME_CM: Partial<Record<PrintVariant['size'], Record<Deliv
     world: { frame: { w: 59.4, h: 84.1 }, image: { w: 49.1, h: 73.4 } },
     na: { frame: { w: 61, h: 91.4 }, image: { w: 50.5, h: 75.9 } },
   },
+  '30×40': {
+    world: { frame: { w: 40, h: 50 }, image: { w: 30, h: 40 } },
+    na: { frame: { w: 40.6, h: 61 }, image: { w: 30.2, h: 40.3 } },
+  },
+  '45×60': {
+    world: { frame: { w: 55.9, h: 71.1 }, image: { w: 45.1, h: 60.1 } },
+    na: { frame: { w: 61, h: 76.2 }, image: { w: 45.4, h: 60.6 } },
+  },
 }
 
-/** "30 × 40 cm" — the frame a mounted 3:2 print comes in, or null for other sizes. */
+/** "30 × 40 cm" — the bigger frame a mounted 3:2 or 3:4 print comes in, or null for other sizes. */
 export function mountedFrameLabel(size: PrintVariant['size'], region: DeliveryRegion): string | null {
   const frame = MOUNTED_FRAME_CM[size]?.[region].frame
   return frame ? `${Math.round(frame.w)} × ${Math.round(frame.h)} cm` : null

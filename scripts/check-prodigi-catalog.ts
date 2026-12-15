@@ -22,7 +22,7 @@ import { prodigiSpecFor } from '../lib/fulfillment/prodigi-catalog'
 import { availableIn } from '../lib/frame-availability'
 import { prodigiBaseUrl, prodigiIsSandbox, prodigiShippingMethod } from '../lib/fulfillment/prodigi'
 import type { PrintVariant } from '../lib/types'
-import { RATIO_3_2_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
+import { RATIO_3_2_SIZES, RATIO_3_4_SIZES, RATIO_4_5_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -81,7 +81,7 @@ async function main() {
 
   interface Sold { size: PrintVariant['size']; frame: PrintVariant['frame']; mount: boolean; price: number }
   // Only what Prodigi makes: metal frames are Artelo's, for North America.
-  const sold = ([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].flatMap(size => variantsFor(size)) as Sold[]).filter(v =>
+  const sold = ([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES].flatMap(size => variantsFor(size)) as Sold[]).filter(v =>
     availableIn(v, 'world')
   )
 

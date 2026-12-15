@@ -22,15 +22,24 @@ export const ARTELO_SIZE: Record<PrintVariant['size'], string> = {
   '30×45': 'x12x18',
   '40×60': 'x16x24',
   '50×75': 'x20x30',
+  '20×25': 'x8x10',
+  '40×50': 'x16x20',
+  '60×75': 'x24x30',
+  '30×40': 'x12x16',
+  '45×60': 'x18x24',
+  '60×80': 'x24x32',
 }
 
 // Artelo cuts a mat's opening to a standard print size inside a bigger frame. These frames'
-// openings are 3:2 and match the picture sizes (8×12″, 16×24″, 20×30″), so a mounted 3:2
+// openings are 3:2 or 3:4 and match the picture sizes (8×12″, 16×24″, 20×30″; 12×16″, 18×24″), so a mounted
 // print shows the same picture as from Prodigi. Openings are cut about 1/8″ small.
 export const ARTELO_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>> = {
   '20×30': 'x11x17',
   '40×60': 'x20x28',
   '50×75': 'x24x36',
+  // 3:4: a 12×16″ opening in a 16×24″ frame, and 18×24″ in 24×30″ (Artelo's mat table).
+  '30×40': 'x16x24',
+  '45×60': 'x24x30',
 }
 
 // Our frame style → Artelo frameColor code. Classic is the standard oak frame (14 × 16 mm,
@@ -52,7 +61,10 @@ export const ARTELO_FRAME_COLOR: Record<PrintVariant['frame'], string> = {
 
 // Artelo makes metal frames in fewer sizes than oak, and none in A sizes; premium oak skips
 // 20×20″ (checked against its costs endpoint 2026-12-15). Codes are Artelo's sizes.
-export const ARTELO_METAL_SIZES = new Set(['x12x18', 'x16x24', 'x20x30', 'x11x17', 'x24x36', 'x8x8', 'x12x12', 'x16x16', 'x20x20'])
+export const ARTELO_METAL_SIZES = new Set([
+  'x12x18', 'x16x24', 'x20x30', 'x11x17', 'x24x36', 'x8x8', 'x12x12', 'x16x16', 'x20x20',
+  'x8x10', 'x16x20', 'x12x16', 'x18x24',
+])
 export const ARTELO_PREMIUM_OAK_MISSING = new Set(['x20x20'])
 
 export interface ArteloItemSpec {
@@ -60,14 +72,14 @@ export interface ArteloItemSpec {
   size: string
   frameColor: string
   paperType: string
-  /** A mat around the print: only on the 3:2 frames above. */
+  /** A mat around the print: only on the 3:2 and 3:4 frames above. */
   includeMats: boolean
 }
 
 /**
  * The Artelo enum spec for a given size+frame(+mount), or null if it is unmapped
  * (an unmapped variant falls back to the manual email flow).
- * Only 3:2 sizes are mapped with a mount. Artelo's mats show a smaller standard print size
+ * Only 3:2 and 3:4 sizes are mapped with a mount. Artelo's mats show a smaller standard print size
  * (an A3 frame shows an A4 picture), not the even border Prodigi cuts, so a mounted A-size or
  * square print would show a noticeably different picture in the US.
  */

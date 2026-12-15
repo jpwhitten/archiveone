@@ -37,6 +37,20 @@ export const RATIO_3_2_PRICING = {
   '50×75': { Unframed: 12000, Black: 18500, White: 18500, Natural: 20000 },
 }
 
+// 4:5 and 3:4 photos sell these too (nothing cropped), priced by the A size nearest in area.
+export const RATIO_4_5_SIZES = ['20×25', '40×50', '60×75']
+export const RATIO_4_5_PRICING = {
+  '20×25': { Unframed: 3500, Black: 6500, White: 6500, Natural: 7000 },
+  '40×50': { Unframed: 7000, Black: 11500, White: 11500, Natural: 12500 },
+  '60×75': { Unframed: 11000, Black: 17500, White: 17500, Natural: 19000 },
+}
+export const RATIO_3_4_SIZES = ['30×40', '45×60', '60×80']
+export const RATIO_3_4_PRICING = {
+  '30×40': { Unframed: 5500, Black: 9000, White: 9000, Natural: 9500 },
+  '45×60': { Unframed: 8500, Black: 13500, White: 13500, Natural: 14500 },
+  '60×80': { Unframed: 12000, Black: 18500, White: 18500, Natural: 20000 },
+}
+
 // Extra charged for a white mount on a framed print, by size (GBP pence). Prodigi's own extra
 // cost is £0 at A4/A3 rising to £10 at A1 (before VAT). Unframed prints have no mount option.
 export const MOUNT_SURCHARGE = {
@@ -53,6 +67,9 @@ export const MOUNT_SURCHARGE = {
   '20×30': 1500,
   '40×60': 3000,
   '50×75': 3000,
+  // 3:4 likewise goes up to a 40×50 or 56×71 cm frame. 4:5, 60×80 have no mount.
+  '30×40': 2000,
+  '45×60': 3000,
 }
 
 // What a gallery or metal frame adds to the classic frame's price, by size. Prodigi's box frame
@@ -63,17 +80,18 @@ export const PREMIUM_SURCHARGE = {
   A3: 2000, '30×30': 2000, '30×45': 2000,
   A2: 3000, '40×40': 3000, '40×60': 3000,
   A1: 4000, '50×50': 4000, '50×75': 4000,
+  '20×25': 1500, '30×40': 2000, '40×50': 3000, '45×60': 3000, '60×75': 4000, '60×80': 4000,
 }
 
 // Artelo makes metal frames in these of our sizes (none in A sizes or 20×30), and with a mat
 // only at 50×75 among sizes we also sell unmounted in metal. Must match
 // lib/fulfillment/artelo-catalog.ts; a test checks.
-export const METAL_SIZES = ['30×45', '40×60', '50×75', '20×20', '30×30', '40×40', '50×50']
-export const METAL_MOUNT_SIZES = ['50×75']
+export const METAL_SIZES = ['30×45', '40×60', '50×75', '20×20', '30×30', '40×40', '50×50', '20×25', '40×50', '30×40', '45×60']
+export const METAL_MOUNT_SIZES = ['50×75', '30×40']
 
 /** Every variant sold at a size: each frame, and each framed option again with a mount. */
 export function variantsFor(size) {
-  const base = PRICING[size] ?? SQUARE_PRICING[size] ?? RATIO_3_2_PRICING[size]
+  const base = PRICING[size] ?? SQUARE_PRICING[size] ?? RATIO_3_2_PRICING[size] ?? RATIO_4_5_PRICING[size] ?? RATIO_3_4_PRICING[size]
   const out = []
   for (const frame of FRAMES) {
     const metal = METAL_FRAMES.includes(frame)
@@ -88,14 +106,23 @@ export function variantsFor(size) {
   return out
 }
 
+// How large each size is on the A-size scale (A4 = 0 … A1 = 3). Same table as SIZE_RANK in
+// lib/print-options.ts; a test checks the two agree.
+export const SIZE_RANK = {
+  A4: 0, A3: 1, A2: 2, A1: 3,
+  '20×20': 0, '30×30': 1, '40×40': 2, '50×50': 3,
+  '20×30': 0, '30×45': 1, '40×60': 2, '50×75': 3,
+  '20×25': 0, '40×50': 2, '60×75': 3,
+  '30×40': 1, '45×60': 2, '60×80': 3,
+}
+
 /**
- * The sizes from `sizes` (smallest first) that are no larger than `maxSize`.
+ * The sizes from `sizes` that are no larger than `maxSize`.
  * No limit, or one this script does not know, means all of them. The limit is compared by
- * position, so "A2" on a square photo allows up to 40×40 — the same rule the site applies
+ * rank, so "A2" on a square photo allows up to 40×40 — the same rule the site applies
  * (lib/print-options.ts); a test checks the two agree.
  */
 export function sizesUpTo(sizes, maxSize) {
-  if (!maxSize) return sizes
-  const rank = Math.max(SIZES.indexOf(maxSize), SQUARE_SIZES.indexOf(maxSize), RATIO_3_2_SIZES.indexOf(maxSize))
-  return rank < 0 ? sizes : sizes.slice(0, rank + 1)
+  const max = maxSize ? SIZE_RANK[maxSize] : undefined
+  return max == null ? sizes : sizes.filter(size => (SIZE_RANK[size] ?? 0) <= max)
 }
