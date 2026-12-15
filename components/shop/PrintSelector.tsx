@@ -9,8 +9,8 @@ import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
-import { mountImageLabel } from '@/lib/mount'
-import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES } from '@/lib/print-options'
+import { mountImageLabel, mountedFrameLabel } from '@/lib/mount'
+import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, sizeFamily } from '@/lib/print-options'
 import type { Photo } from '@/lib/types'
 
 interface Props {
@@ -150,7 +150,9 @@ export default function PrintSelector({ photo }: Props) {
           </div>
           <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
             {mount
-              ? `The frame stays ${size.includes('×') ? `${size} cm` : size}; the image shows at about ${mountImageLabel(size)} inside a white mount.`
+              ? mountedFrameLabel(size, region)
+                ? `The picture stays ${size} cm, nothing cropped; the white mount takes the frame to ${mountedFrameLabel(size, region)}.`
+                : `The frame stays ${sizeFamily(size) === 'a' ? size : `${size} cm`}; the image shows at about ${mountImageLabel(size)} inside a white mount.`
               : 'The print fills the frame, edge to edge.'}
           </p>
         </div>

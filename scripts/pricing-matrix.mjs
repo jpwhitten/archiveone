@@ -22,6 +22,16 @@ export const SQUARE_PRICING = {
   '50×50': { Unframed: 9500, Black: 18000, White: 18000, Natural: 18500 },
 }
 
+// Photos shot 3:2 (most camera frames) sell these instead, so nothing is cropped. Each is
+// priced as the A size it replaces; Prodigi's and Artelo's costs are within a few pounds.
+export const RATIO_3_2_SIZES = ['20×30', '30×45', '40×60', '50×75']
+export const RATIO_3_2_PRICING = {
+  '20×30': { Unframed: 3500, Black: 6500, White: 6500, Natural: 7000 },
+  '30×45': { Unframed: 5500, Black: 9000, White: 9000, Natural: 9500 },
+  '40×60': { Unframed: 8000, Black: 13000, White: 13000, Natural: 14000 },
+  '50×75': { Unframed: 12000, Black: 18500, White: 18500, Natural: 20000 },
+}
+
 // Extra charged for a white mount on a framed print, by size (GBP pence). Prodigi's own extra
 // cost is £0 at A4/A3 rising to £10 at A1 (before VAT). Unframed prints have no mount option.
 export const MOUNT_SURCHARGE = {
@@ -33,11 +43,16 @@ export const MOUNT_SURCHARGE = {
   '30×30': 1000,
   '40×40': 1500,
   '50×50': 1500,
+  // A mounted 3:2 print goes in a bigger frame (30×40, 50×70 and A1 at Prodigi), which costs
+  // £8–26 more than the same print unmounted. 30×45 has no 3:2 mount, so no mounted variant.
+  '20×30': 1500,
+  '40×60': 3000,
+  '50×75': 3000,
 }
 
 /** Every variant sold at a size: each frame, and each framed option again with a mount. */
 export function variantsFor(size) {
-  const base = PRICING[size] ?? SQUARE_PRICING[size]
+  const base = PRICING[size] ?? SQUARE_PRICING[size] ?? RATIO_3_2_PRICING[size]
   const out = []
   for (const frame of FRAMES) {
     out.push({ size, frame, mount: false, price: base[frame] })
@@ -56,6 +71,6 @@ export function variantsFor(size) {
  */
 export function sizesUpTo(sizes, maxSize) {
   if (!maxSize) return sizes
-  const rank = Math.max(SIZES.indexOf(maxSize), SQUARE_SIZES.indexOf(maxSize))
+  const rank = Math.max(SIZES.indexOf(maxSize), SQUARE_SIZES.indexOf(maxSize), RATIO_3_2_SIZES.indexOf(maxSize))
   return rank < 0 ? sizes : sizes.slice(0, rank + 1)
 }

@@ -8,6 +8,8 @@
 //
 // Ratios are width / height. Rectangles are fractions of the whole photo.
 
+import { FAMILY_RATIO, type SizeFamily } from './print-options'
+
 export interface CropRect {
   left: number
   top: number
@@ -25,9 +27,9 @@ export const CENTRED = 50
 const SAME_SHAPE = 0.025
 
 /** The shape of the paper a photo prints on, turned the same way as the photo. */
-export function sheetRatio(imageRatio: number, square: boolean): number {
-  if (square) return 1
-  return imageRatio > 1 ? Math.SQRT2 : Math.SQRT1_2
+export function sheetRatio(imageRatio: number, family: SizeFamily): number {
+  const long = FAMILY_RATIO[family]
+  return imageRatio > 1 ? long : 1 / long
 }
 
 /** Which edges the paper cuts: 'x' the sides, 'y' the top and bottom, null neither. */

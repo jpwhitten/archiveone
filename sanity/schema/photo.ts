@@ -72,7 +72,7 @@ export const photo = defineType({
       type: 'string',
       options: { list: [...PRINT_SIZES] },
       description:
-        'Leave blank to offer every size. Set it when the print master is too small for the bigger sizes: larger sizes disappear from the shop straight away. For full quality the master\'s long side should be at least — A4: 3,510 px · A3: 4,960 px · A2: 7,015 px · A1: 9,930 px. Square — 20 cm: 2,400 px · 30 cm: 3,600 px · 40 cm: 4,800 px · 50 cm: 6,000 px.',
+        'Leave blank to offer every size. Set it when the print master is too small for the bigger sizes: larger sizes disappear from the shop straight away. For full quality the master\'s long side should be at least — A4: 3,510 px · A3: 4,960 px · A2: 7,015 px · A1: 9,930 px. Square — 20 cm: 2,400 px · 30 cm: 3,600 px · 40 cm: 4,800 px · 50 cm: 6,000 px. 3:2 — 20×30: 3,600 px · 30×45: 5,400 px · 40×60: 7,200 px · 50×75: 9,000 px. A size from another family works by position (A2 allows up to 40×60).',
     }),
     defineField({
       name: 'cropPosition',

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { urlFor } from '@/lib/sanity/image'
-import { MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel } from '@/lib/mount'
+import { MOUNTED_FRAME_CM, MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
 import { visibleRect, type CropRect } from '@/lib/print-crop'
 import { ROOMS, hangPosition, type LightFrom, type Room } from './rooms'
 import { useDeliveryRegion } from './useDeliveryRegion'
@@ -61,6 +61,10 @@ const SIZE_LABEL: Record<PrintVariant['size'], string> = {
   '30×30': '30 × 30 cm',
   '40×40': '40 × 40 cm',
   '50×50': '50 × 50 cm',
+  '20×30': '20 × 30 cm',
+  '30×45': '30 × 45 cm',
+  '40×60': '40 × 60 cm',
+  '50×75': '50 × 75 cm',
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -194,19 +198,23 @@ function geometry(
   frame: PrintVariant['frame'],
   mount: boolean,
   aspectRatio: number | undefined,
-  profile: Profile
+  region: DeliveryRegion
 ): Geometry {
-  const paper = PAPER_CM[size]
+  const profile = PROFILE[region]
+  const framed = frame !== 'Unframed'
+  const mounted = framed && mount
+  // A mounted 3:2 print keeps its size and goes in a bigger frame; other mounts sit inside
+  // a frame of the chosen size and the picture shrinks.
+  const bigger = mounted ? MOUNTED_FRAME_CM[size]?.[region] : undefined
+  const paper = bigger?.frame ?? PAPER_CM[size]
   // The print fills the paper, so the preview takes the paper's shape (cropping the photo
   // exactly as the print will be) and turns the paper to match a landscape photo.
   const landscape = paper.w !== paper.h && aspectRatio != null && aspectRatio > 1
   const sheetW = landscape ? paper.h : paper.w
   const sheetH = landscape ? paper.w : paper.h
-  const framed = frame !== 'Unframed'
-  const mounted = framed && mount
   const apertureW = sheetW - 2 * profile.rebate
   const apertureH = sheetH - 2 * profile.rebate
-  const image = MOUNT_IMAGE_CM[size]
+  const image = bigger?.image ?? MOUNT_IMAGE_CM[size]
   return {
     sheetW,
     sheetH,
@@ -414,7 +422,7 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
   const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
   const region = useDeliveryRegion()
-  const g = geometry(size, frame, mount, aspectRatio, PROFILE[region])
+  const g = geometry(size, frame, mount, aspectRatio, region)
   const shownIndex = loaded.has(ROOMS[roomIndex].key) ? roomIndex : lastShown
   const room = ROOMS[shownIndex]
 
@@ -518,7 +526,11 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
         </div>
       ) : (
         <p className="absolute inset-x-0 bottom-3 px-4 text-center text-[11px] font-mono tracking-widest uppercase text-ink/60">
-          {`${SIZE_LABEL[size]}${g.mounted ? ` · image ${mountImageLabel(size)}` : ''}`}
+          {g.mounted
+            ? mountedFrameLabel(size, region)
+              ? `${SIZE_LABEL[size]} · in a ${mountedFrameLabel(size, region)} frame`
+              : `${SIZE_LABEL[size]} · image ${mountImageLabel(size)}`
+            : SIZE_LABEL[size]}
         </p>
       )}
     </div>

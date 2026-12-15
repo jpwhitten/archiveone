@@ -1,19 +1,46 @@
 // Every size and frame a print variant can have. The Studio only accepts these values, so a
 // size added to the pricing matrix must be added here too (a test checks they match).
 
-// Each family runs smallest to largest.
-export const SIZE_FAMILIES = [
-  ['A4', 'A3', 'A2', 'A1'],
-  ['20×20', '30×30', '40×40', '50×50'],
-] as const
+// Each family runs smallest to largest. A photo is sold in one family, picked by its shape:
+// square photos in squares, 3:2 photos (most camera frames) in 3:2, everything else in A sizes.
+export const A_SIZES = ['A4', 'A3', 'A2', 'A1'] as const
+export const SQUARE_SIZES = ['20×20', '30×30', '40×40', '50×50'] as const
+export const RATIO_3_2_SIZES = ['20×30', '30×45', '40×60', '50×75'] as const
 
-export const PRINT_SIZES = [...SIZE_FAMILIES[0], ...SIZE_FAMILIES[1]] as const
+export const SIZE_FAMILIES = [A_SIZES, SQUARE_SIZES, RATIO_3_2_SIZES] as const
+
+export const PRINT_SIZES = [...A_SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES] as const
 export const FRAME_STYLES = ['Unframed', 'Black', 'White', 'Natural'] as const
 
 export type PrintSize = (typeof PRINT_SIZES)[number]
 export type FrameStyle = (typeof FRAME_STYLES)[number]
 
-/** Position of a size within its family, smallest first (A4 and 20×20 are 0). -1 if unknown. */
+export type SizeFamily = 'a' | 'square' | '3:2'
+
+const FAMILY_OF: Record<SizeFamily, readonly string[]> = { a: A_SIZES, square: SQUARE_SIZES, '3:2': RATIO_3_2_SIZES }
+
+/** The family a size belongs to, or null if it is not one we sell. */
+export function sizeFamily(size: string | undefined | null): SizeFamily | null {
+  if (!size) return null
+  for (const [family, sizes] of Object.entries(FAMILY_OF) as [SizeFamily, readonly string[]][]) {
+    if (sizes.includes(size)) return family
+  }
+  return null
+}
+
+/** The family a photo is sold in, from its variants' sizes. A sizes when there are none. */
+export function familyOf(sizes: (string | undefined | null)[] | undefined): SizeFamily {
+  for (const size of sizes ?? []) {
+    const family = sizeFamily(size)
+    if (family) return family
+  }
+  return 'a'
+}
+
+/** Long edge over short edge of the paper in each family. */
+export const FAMILY_RATIO: Record<SizeFamily, number> = { a: Math.SQRT2, square: 1, '3:2': 1.5 }
+
+/** Position of a size within its family, smallest first (A4, 20×20 and 20×30 are 0). -1 if unknown. */
 export function sizeRank(size: string): number {
   for (const family of SIZE_FAMILIES) {
     const i = (family as readonly string[]).indexOf(size)

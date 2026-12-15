@@ -1,4 +1,5 @@
 import type { PrintVariant } from '@/lib/types'
+import type { DeliveryRegion } from '@/lib/delivery-region'
 
 // A mounted frame keeps the same outer size; a white mount (mat) covers the border and the
 // image prints smaller inside it. These are the visible image sizes in cm, taken from
@@ -12,6 +13,11 @@ export const MOUNT_IMAGE_CM: Record<PrintVariant['size'], { w: number; h: number
   '30×30': { w: 22.9, h: 22.9 },
   '40×40': { w: 30.5, h: 30.5 },
   '50×50': { w: 40.6, h: 40.6 },
+  // 3:2 prints keep their size inside a mount; the frame grows instead (MOUNTED_FRAME_CM).
+  '20×30': { w: 20, h: 30 },
+  '30×45': { w: 30, h: 45 },
+  '40×60': { w: 40, h: 60 },
+  '50×75': { w: 50, h: 75 },
 }
 
 // Outer (paper) size in cm, short edge first.
@@ -24,6 +30,42 @@ export const PAPER_CM: Record<PrintVariant['size'], { w: number; h: number }> = 
   '30×30': { w: 30, h: 30 },
   '40×40': { w: 40, h: 40 },
   '50×50': { w: 50, h: 50 },
+  '20×30': { w: 20, h: 30 },
+  '30×45': { w: 30, h: 45 },
+  '40×60': { w: 40, h: 60 },
+  '50×75': { w: 50, h: 75 },
+}
+
+interface Cm {
+  w: number
+  h: number
+}
+
+/**
+ * A mounted 3:2 print goes in a bigger frame whose mount opening is 3:2, so the picture stays
+ * the size chosen. The frames differ a little between the two makers (see the catalogues in
+ * lib/fulfillment): Prodigi's are metric; Artelo's are inch sizes with the opening cut 1/8″
+ * small. 30×45 has no such frame and is not sold mounted.
+ */
+export const MOUNTED_FRAME_CM: Partial<Record<PrintVariant['size'], Record<DeliveryRegion, { frame: Cm; image: Cm }>>> = {
+  '20×30': {
+    world: { frame: { w: 30, h: 40 }, image: { w: 20, h: 30 } },
+    na: { frame: { w: 27.9, h: 43.2 }, image: { w: 20, h: 30.2 } },
+  },
+  '40×60': {
+    world: { frame: { w: 50, h: 70 }, image: { w: 40, h: 60 } },
+    na: { frame: { w: 50.8, h: 71.1 }, image: { w: 40.3, h: 60.6 } },
+  },
+  '50×75': {
+    world: { frame: { w: 59.4, h: 84.1 }, image: { w: 49.1, h: 73.4 } },
+    na: { frame: { w: 61, h: 91.4 }, image: { w: 50.5, h: 75.9 } },
+  },
+}
+
+/** "30 × 40 cm" — the frame a mounted 3:2 print comes in, or null for other sizes. */
+export function mountedFrameLabel(size: PrintVariant['size'], region: DeliveryRegion): string | null {
+  const frame = MOUNTED_FRAME_CM[size]?.[region].frame
+  return frame ? `${Math.round(frame.w)} × ${Math.round(frame.h)} cm` : null
 }
 
 /** Width of the mount border as a fraction of the paper's long edge. */

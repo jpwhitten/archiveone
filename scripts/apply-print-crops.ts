@@ -23,6 +23,7 @@ import sharp from 'sharp'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CENTRED, cropAxis, isFullRect, sheetRatio, trimFor, type CropRect } from '../lib/print-crop'
+import { familyOf, type SizeFamily } from '../lib/print-options'
 import { SANITY_DATASET, SANITY_PROJECT_ID } from '../lib/sanity/config'
 
 function loadEnv() {
@@ -85,13 +86,13 @@ export function pixelRect(rect: CropRect, width: number, height: number) {
   }
 }
 
-async function cut(master: Buffer, extension: string, position: number, square: boolean) {
+async function cut(master: Buffer, extension: string, position: number, family: SizeFamily) {
   const source = await sharp(master, { limitInputPixels: false }).metadata()
   // Measured the right way up, whatever way round the camera stored it.
   const width = source.autoOrient?.width ?? source.width
   const height = source.autoOrient?.height ?? source.height
   const ratio = width / height
-  const trim = trimFor(ratio, sheetRatio(ratio, square), position)
+  const trim = trimFor(ratio, sheetRatio(ratio, family), position)
   const px = pixelRect(trim, width, height)
 
   // One pass, decoded once and encoded once: turn upright, cut, and write at full quality
@@ -178,14 +179,14 @@ async function main() {
         continue
       }
 
-      const square = photo.sizes?.some(s => s.includes('×')) ?? false
+      const family = familyOf(photo.sizes)
       const res = await fetch(photo.master.url)
       if (!res.ok) throw new Error(`could not download the master (${res.status})`)
       const master = Buffer.from(await res.arrayBuffer())
-      const result = await cut(master, extension, wanted, square)
+      const result = await cut(master, extension, wanted, family)
       const ratio = result.width / result.height
 
-      if (!cropAxis(ratio, sheetRatio(ratio, square)) || isFullRect(result.rect)) {
+      if (!cropAxis(ratio, sheetRatio(ratio, family)) || isFullRect(result.rect)) {
         console.log(`${label} position ${wanted} set, but the master is the paper's shape: nothing to move → skipped`)
         continue
       }

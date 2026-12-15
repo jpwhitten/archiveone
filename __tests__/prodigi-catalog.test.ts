@@ -35,3 +35,20 @@ test('a mounted frame maps to the mounted classic-frame SKU with the mount colou
 test('an unframed print cannot have a mount', () => {
   expect(prodigiSpecFor('A3', 'Unframed', true)).toBeNull()
 })
+
+test('3:2 sizes map to Prodigi\'s inch sizes', () => {
+  expect(prodigiSpecFor('20×30', 'Unframed')?.sku).toBe('GLOBAL-HPR-8X12')
+  expect(prodigiSpecFor('30×45', 'Black')?.sku).toBe('GLOBAL-CFP-12X18')
+  expect(prodigiSpecFor('40×60', 'White')?.sku).toBe('GLOBAL-CFP-16X24')
+  expect(prodigiSpecFor('50×75', 'Natural')?.sku).toBe('GLOBAL-CFP-20X30')
+})
+
+test('a mounted 3:2 print goes in the bigger frame with a 3:2 opening, and 30×45 has none', () => {
+  expect(prodigiSpecFor('20×30', 'Black', true)).toEqual({
+    sku: 'GLOBAL-CFPM-12X16',
+    attributes: { color: 'black', mountColor: 'Snow white' },
+  })
+  expect(prodigiSpecFor('40×60', 'Natural', true)?.sku).toBe('GLOBAL-CFPM-20X28')
+  expect(prodigiSpecFor('50×75', 'White', true)?.sku).toBe('GLOBAL-CFPM-A1')
+  expect(prodigiSpecFor('30×45', 'Black', true)).toBeNull()
+})

@@ -4,6 +4,7 @@ import { set, unset, useFormValue, type NumberInputProps } from 'sanity'
 import { createImageUrlBuilder } from '@sanity/image-url'
 import CropPositionControl from './CropPositionControl'
 import { CENTRED, sheetRatio } from '../../lib/print-crop'
+import { familyOf } from '../../lib/print-options'
 import { SANITY_DATASET, SANITY_PROJECT_ID } from '../../lib/sanity/config'
 
 const builder = createImageUrlBuilder({ projectId: SANITY_PROJECT_ID, dataset: SANITY_DATASET })
@@ -27,7 +28,7 @@ export default function CropPositionInput(props: NumberInputProps) {
 
   const ref = image?.asset?._ref
   const imageRatio = ratioFromRef(ref)
-  const square = variants?.some(v => v.size?.includes('×')) ?? false
+  const family = familyOf(variants?.map(v => v.size))
   const masterRef = printFile?.asset?._ref
 
   const wanted = props.value ?? CENTRED
@@ -39,7 +40,7 @@ export default function CropPositionInput(props: NumberInputProps) {
       // Only the asset: the crop is worked out on the whole photo, whatever its web hotspot.
       imageUrl={ref ? builder.image({ asset: { _ref: ref } }).width(800).auto('format').url() : undefined}
       imageRatio={imageRatio}
-      sheet={imageRatio ? sheetRatio(imageRatio, square) : undefined}
+      sheet={imageRatio ? sheetRatio(imageRatio, family) : undefined}
       value={props.value}
       readOnly={props.readOnly}
       status={status}

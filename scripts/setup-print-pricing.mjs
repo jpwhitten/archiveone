@@ -26,7 +26,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@sanity/client'
 import { readFileSync } from 'node:fs'
-import { SIZES, FRAMES, SQUARE_SIZES, sizesUpTo, variantsFor } from './pricing-matrix.mjs'
+import { SIZES, FRAMES, SQUARE_SIZES, RATIO_3_2_SIZES, sizesUpTo, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -89,12 +89,14 @@ async function pricePhoto(slug, { markForSale }) {
 
   console.log(`\nPhoto: ${photo.title}  (${photo.slug})`)
   console.log(dryRun ? '(dry run — no changes will be made)\n' : '')
-  const isSquare = photo.aspectRatio != null && Math.abs(photo.aspectRatio - 1) <= 0.06
+  // The photo's shape picks the size family: square, 3:2 (either way up), or A-series for the rest.
+  const long = photo.aspectRatio == null ? null : Math.max(photo.aspectRatio, 1 / photo.aspectRatio)
+  const format = long == null ? 'A-series' : long <= 1.06 ? 'square' : Math.abs(long - 1.5) <= 0.03 ? '3:2' : 'A-series'
   // The photo's "Largest print size" in the Studio caps which sizes are priced.
-  const allSizes = isSquare ? SQUARE_SIZES : SIZES
+  const allSizes = format === 'square' ? SQUARE_SIZES : format === '3:2' ? RATIO_3_2_SIZES : SIZES
   const sizes = sizesUpTo(allSizes, photo.maxSize)
   const label = v => `${v.size} · ${(v.frame + (v.mount ? ' + mount' : '')).padEnd(15)}`
-  console.log(`Format: ${isSquare ? 'square' : 'A-series'}`)
+  console.log(`Format: ${format}`)
   console.log(
     sizes.length < allSizes.length
       ? `Largest print size: ${photo.maxSize} — skipping ${allSizes.slice(sizes.length).join(', ')}\n`

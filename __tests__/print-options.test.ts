@@ -1,12 +1,12 @@
 import { FRAME_STYLES, PRINT_SIZES } from '@/lib/print-options'
-import { FRAMES, SIZES, SQUARE_SIZES } from '@/scripts/pricing-matrix.mjs'
+import { FRAMES, RATIO_3_2_SIZES, SIZES, SQUARE_SIZES } from '@/scripts/pricing-matrix.mjs'
 import { PRODIGI_SIZE } from '@/lib/fulfillment/prodigi-catalog'
 
 // The Studio rejects a variant whose size or frame is not in these lists, which blocks
 // publishing the photo. They must cover everything the pricing script can write.
 describe('print options the Studio accepts', () => {
   it('cover every size the pricing script writes', () => {
-    expect([...PRINT_SIZES].sort()).toEqual([...SIZES, ...SQUARE_SIZES].sort())
+    expect([...PRINT_SIZES].sort()).toEqual([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].sort())
   })
 
   it('cover every frame the pricing script writes', () => {
@@ -18,7 +18,7 @@ describe('print options the Studio accepts', () => {
   })
 })
 
-import { sellableVariants, sizeRank, withinMaxSize } from '@/lib/print-options'
+import { familyOf, sellableVariants, sizeFamily, sizeRank, withinMaxSize } from '@/lib/print-options'
 import { sizesUpTo } from '@/scripts/pricing-matrix.mjs'
 
 describe('largest print size', () => {
@@ -66,5 +66,27 @@ describe('largest print size', () => {
         expect(sizesUpTo(family, max)).toEqual(family.filter((s: string) => withinMaxSize(s, max)))
       }
     }
+  })
+})
+
+describe('size families', () => {
+  it('knows each size\'s family, including 3:2 sizes that look like squares by name', () => {
+    expect(sizeFamily('A3')).toBe('a')
+    expect(sizeFamily('30×30')).toBe('square')
+    expect(sizeFamily('30×45')).toBe('3:2')
+    expect(sizeFamily('A0')).toBeNull()
+  })
+
+  it('finds a photo\'s family from its variants, defaulting to A sizes', () => {
+    expect(familyOf(['20×30', '30×45'])).toBe('3:2')
+    expect(familyOf([undefined, '20×20'])).toBe('square')
+    expect(familyOf([])).toBe('a')
+    expect(familyOf(undefined)).toBe('a')
+  })
+
+  it('ranks 3:2 sizes by position, so an A-size limit carries over', () => {
+    expect(['20×30', '30×45', '40×60', '50×75'].map(sizeRank)).toEqual([0, 1, 2, 3])
+    expect(['20×30', '30×45', '40×60', '50×75'].filter(s => withinMaxSize(s, 'A2'))).toEqual(['20×30', '30×45', '40×60'])
+    expect(sizesUpTo(RATIO_3_2_SIZES, '40×60')).toEqual(['20×30', '30×45', '40×60'])
   })
 })
