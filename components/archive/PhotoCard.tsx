@@ -1,8 +1,8 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import SanityImage from '@/components/ui/SanityImage'
 import { urlFor } from '@/lib/sanity/image'
 import { formatPrice, lowestPrice } from '@/lib/price'
-import type { Photo } from '@/lib/types'
+import { photoAlt, type Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
@@ -11,18 +11,19 @@ interface Props {
 }
 
 export default function PhotoCard({ photo, href, priority = false }: Props) {
-  const src = urlFor(photo.image).width(1400).quality(90).auto('format').url()
+  // The largest size any screen needs; the loader picks a smaller one for each screen.
+  const src = urlFor(photo.image).width(2000).url()
   const from = photo.forSale ? lowestPrice(photo.variants) : undefined
 
   return (
     <Link href={href} className="group mb-8 block break-inside-avoid md:mb-12">
       <div className="overflow-hidden bg-mist">
-        <Image
+        <SanityImage
           src={src}
-          alt={photo.title}
-          width={1400}
-          height={Math.round(1400 / (photo.imageAspectRatio ?? 1))}
-          quality={95}
+          alt={photoAlt(photo)}
+          width={2000}
+          height={Math.round(2000 / (photo.imageAspectRatio ?? 1))}
+          quality={85}
           {...(photo.lqip ? { placeholder: 'blur' as const, blurDataURL: photo.lqip } : {})}
           sizes="50vw"
           className="h-auto w-full transition-transform duration-500 group-hover:scale-[1.02]"

@@ -1,5 +1,5 @@
 import { dispatch } from '@/lib/fulfillment/dispatcher'
-import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from '@/lib/fulfillment/types'
+import type { FulfilmentOrder, FulfilmentProvider } from '@/lib/fulfillment/types'
 
 beforeEach(() => {
   process.env.ARTELO_ENABLED = 'true'

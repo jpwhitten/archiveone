@@ -1,4 +1,4 @@
-import { cartReducer } from '@/components/cart/CartContext'
+import { cartReducer, parseSavedCart } from '@/components/cart/CartContext'
 import type { CartItem } from '@/lib/types'
 
 const item: CartItem = {
@@ -52,4 +52,20 @@ test('the same print with and without a mount are separate cart lines', () => {
   expect(state.items).toHaveLength(2)
   const removed = cartReducer(state, { type: 'REMOVE_ITEM', key: 'photo-1-A3-Black-mount' })
   expect(removed.items).toEqual([item])
+})
+
+test('updates prices that have changed, by Stripe price id', () => {
+  const state = cartReducer({ items: [item] }, { type: 'SET_PRICES', prices: [{ stripePriceId: 'price_test', price: 5000 }] })
+  expect(state.items[0].price).toBe(5000)
+})
+
+test('caps quantities at the most the checkout accepts', () => {
+  const state = cartReducer({ items: [item] }, { type: 'SET_QUANTITY', key: 'photo-1-A3-Black', quantity: 99 })
+  expect(state.items[0].quantity).toBe(10)
+})
+
+test('tidies a saved cart: drops unreadable lines and merges repeats', () => {
+  const saved = [item, { ...item, quantity: 2 }, { nonsense: true }, null]
+  expect(parseSavedCart(saved)).toEqual([{ ...item, quantity: 3 }])
+  expect(parseSavedCart('not a cart')).toEqual([])
 })

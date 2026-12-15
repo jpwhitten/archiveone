@@ -1,8 +1,8 @@
-import imageUrlBuilder from '@sanity/image-url'
+import { createImageUrlBuilder } from '@sanity/image-url'
 import type { SanityImage } from '@/lib/types'
 import { SANITY_DATASET, SANITY_PROJECT_ID } from './config'
 
-const builder = imageUrlBuilder({
+const builder = createImageUrlBuilder({
   projectId: SANITY_PROJECT_ID,
   dataset: SANITY_DATASET,
 })

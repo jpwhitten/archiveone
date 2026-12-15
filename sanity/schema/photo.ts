@@ -28,6 +28,13 @@ export const photo = defineType({
       validation: Rule => Rule.required(),
     }),
     defineField({
+      name: 'alt',
+      title: 'Alt text',
+      type: 'string',
+      description: 'What the photograph shows, for people using screen readers and for search engines, e.g. "Three Inca terns on a sea-worn rock at dusk". Leave blank to use the title.',
+      validation: Rule => Rule.max(200),
+    }),
+    defineField({
       name: 'description',
       title: 'Story',
       type: 'text',
