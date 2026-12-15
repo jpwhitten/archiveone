@@ -1,10 +1,17 @@
 import { getShopPhotos, getAllCollections } from '@/lib/sanity/queries'
 import ShopGrid from '@/components/shop/ShopGrid'
 import CollectionFilter from '@/components/shop/CollectionFilter'
+import { pageMetadata } from '@/lib/seo'
 import PageHeader from '@/components/layout/PageHeader'
 import { Suspense } from 'react'
 
-export const metadata = { title: 'Shop — Archive Nº1' }
+export function generateMetadata() {
+  return pageMetadata({
+    title: 'Shop',
+    description: 'Fine-art photography prints, unframed or framed, each made to order and delivered free.',
+    path: '/shop',
+  })
+}
 
 interface Props {
   searchParams: Promise<{ collection?: string }>

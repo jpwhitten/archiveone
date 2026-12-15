@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getCollectionBySlug, getPhotosByCollection, getAllCollections } from '@/lib/sanity/queries'
+import { pageMetadata } from '@/lib/seo'
 import PageHeader from '@/components/layout/PageHeader'
 import MasonryGrid from '@/components/archive/MasonryGrid'
 
@@ -16,8 +17,16 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props) {
   const { collection: slug } = await params
-  const col = await getCollectionBySlug(slug)
-  return { title: col ? `${col.title} — Archive Nº1` : 'Archive Nº1' }
+  const [col, photos] = await Promise.all([getCollectionBySlug(slug), getPhotosByCollection(slug)])
+  if (!col) return {}
+  return pageMetadata({
+    title: col.title,
+    description:
+      col.description ||
+      `${photos.length} ${photos.length === 1 ? 'photograph' : 'photographs'} from ${col.title}, available as fine-art prints.`,
+    path: `/archive/${slug}`,
+    image: col.coverPhoto?.image ?? photos[0]?.image,
+  })
 }
 
 export default async function CollectionPage({ params }: Props) {

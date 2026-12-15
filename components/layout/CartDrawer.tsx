@@ -82,7 +82,7 @@ export default function CartDrawer() {
               {soldOut ? 'Sold out' : 'Checkout'}
             </button>
             <p className="text-xs font-mono text-ink/60 text-center mt-3">
-              {soldOut ? 'Sold out — checkout is disabled.' : 'Secure checkout via Stripe'}
+              {soldOut ? 'Sold out — checkout is disabled.' : 'Free delivery · Secure checkout via Stripe'}
             </p>
           </div>
         )}

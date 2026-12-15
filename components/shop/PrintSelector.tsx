@@ -1,9 +1,13 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import Link from 'next/link'
 import FramePreview from './FramePreview'
 import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
-import { cartItemKey } from '@/lib/types'
+import { cartItemKey, variantLabel } from '@/lib/types'
+import { DELIVERY_ESTIMATE } from '@/lib/site'
 import { mountImageLabel } from '@/lib/mount'
 import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES } from '@/lib/print-options'
 import type { Photo } from '@/lib/types'
@@ -21,6 +25,33 @@ export default function PrintSelector({ photo }: Props) {
 
   const availableSizes = SIZES.filter(s => photo.variants?.some(v => v.size === s))
   const availableFrames = FRAMES.filter(f => photo.variants?.some(v => v.size === size && v.frame === f))
+
+  // On small screens the Add to cart button starts well below the first screen, so until it
+  // scrolls into view a slim bar at the foot of the window offers the same thing.
+  const options = useRef<HTMLDivElement>(null)
+  const buyButton = useRef<HTMLButtonElement>(null)
+  const [buttonBelow, setButtonBelow] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    // Measured rather than observed: a jump straight from the foot of the page to the top
+    // never passes "in view", so an intersection observer would miss it.
+    const measure = () => {
+      const button = buyButton.current
+      if (button) setButtonBelow(button.getBoundingClientRect().top >= window.innerHeight)
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [])
 
   function handleAddToCart() {
     if (!variant) return
@@ -40,7 +71,7 @@ export default function PrintSelector({ photo }: Props) {
   }
 
   return (
-    <div className="space-y-8">
+    <div ref={options} className="scroll-mt-24 space-y-8">
       {/* On small screens this preview lives in the picture area at the top of the page. */}
       <div className="hidden md:block">
         <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={photo.printTrim} />
@@ -118,13 +149,48 @@ export default function PrintSelector({ photo }: Props) {
         </p>
       </div>
 
-      <button
-        onClick={handleAddToCart}
-        disabled={!variant || isSoldOut}
-        className="w-full py-4 text-sm font-mono tracking-widest uppercase bg-ink text-paper hover:bg-ink/80 disabled:bg-ink/20 disabled:cursor-not-allowed transition-colors"
-      >
-        {isSoldOut ? 'Sold Out' : inCart ? 'Add Another' : 'Add to Cart'}
-      </button>
+      <div>
+        <button
+          ref={buyButton}
+          onClick={handleAddToCart}
+          disabled={!variant || isSoldOut}
+          className="w-full py-4 text-sm font-mono tracking-widest uppercase bg-ink text-paper hover:bg-ink/80 disabled:bg-ink/20 disabled:cursor-not-allowed transition-colors"
+        >
+          {isSoldOut ? 'Sold Out' : inCart ? 'Add Another' : 'Add to Cart'}
+        </button>
+        <p className="mt-3 text-center text-xs text-ink/60">
+          Free delivery · most orders arrive within {DELIVERY_ESTIMATE}.{' '}
+          <Link href="/delivery" className="underline underline-offset-4 hover:opacity-50 transition-opacity">
+            Details
+          </Link>
+        </p>
+      </div>
+
+      {/* In <body>, so it is pinned to the window rather than to the page's entry animation */}
+      {buttonBelow && variant && !isSoldOut &&
+        createPortal(
+          <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+            <button
+              type="button"
+              onClick={() => options.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="min-w-0 flex-1 text-left"
+              aria-label={`${variantLabel({ size, frame, mount })}, £${(variant.price / 100).toFixed(2)}. Change size or frame`}
+            >
+              <span className="block font-mono text-base leading-tight">£{(variant.price / 100).toFixed(2)}</span>
+              <span className="block truncate text-xs text-ink/60">
+                {variantLabel({ size, frame, mount })} · <span className="underline underline-offset-2">Change</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="shrink-0 bg-ink px-6 py-3 text-xs font-mono tracking-widest uppercase text-paper"
+            >
+              {inCart ? 'Add another' : 'Add to cart'}
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

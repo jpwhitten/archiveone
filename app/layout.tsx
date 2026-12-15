@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
+import { SITE_DESCRIPTION, SITE_NAME } from '@/lib/seo'
 import './globals.css'
 
 const inter = Inter({
@@ -10,16 +11,16 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Archive Nº1',
-    template: '%s — Archive Nº1',
+    default: SITE_NAME,
+    template: `%s — ${SITE_NAME}`,
   },
-  description: 'Curated photographic works, printed to archival standards.',
+  description: SITE_DESCRIPTION,
   metadataBase: new URL('https://www.archiveone.studio'),
+  // The link-preview picture comes from the site layout, which can ask Sanity for one.
   openGraph: {
-    title: 'Archive Nº1',
-    description: 'Curated photographic works, printed to archival standards.',
-    images: ['/og-default.jpg'],
-    siteName: 'Archive Nº1',
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
     type: 'website',
   },
   twitter: {

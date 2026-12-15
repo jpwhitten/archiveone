@@ -9,6 +9,8 @@ import ProductCard from '@/components/shop/ProductCard'
 import ProductGallery from '@/components/shop/ProductGallery'
 import { PrintChoiceProvider } from '@/components/shop/PrintChoice'
 import { isSoldOut } from '@/lib/sold-out'
+import { pageMetadata } from '@/lib/seo'
+import { formatPrice, lowestPrice } from '@/lib/price'
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -25,12 +27,18 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params
   const photo = await getPhotoBySlug(slug)
   if (!photo) return {}
-  return {
-    title: `${photo.title} — Archive Nº1`,
-    openGraph: {
-      images: [urlFor(photo.image).width(1200).height(630).fit('crop').url()],
-    },
-  }
+  const from = photo.forSale ? lowestPrice(photo.variants) : undefined
+  const where = photo.location ? `, ${photo.location}` : ''
+  return pageMetadata({
+    title: photo.title,
+    description:
+      photo.description ||
+      (from != null
+        ? `${photo.title}${where}. A fine-art print from ${formatPrice(from)}, unframed or framed, made to order.`
+        : `${photo.title}${where}. A photograph from Archive Nº1.`),
+    path: `/shop/${photo.slug.current}`,
+    image: photo.image,
+  })
 }
 
 export default async function PrintPage({ params }: Props) {
@@ -49,8 +57,8 @@ export default async function PrintPage({ params }: Props) {
     photo.collections?.map(c => c.slug.current) ?? []
   )
 
-  const lowestPrice = photo.variants?.reduce((min, v) => Math.min(min, v.price), Infinity)
-  const productJsonLd = isForSale && lowestPrice && lowestPrice !== Infinity ? {
+  const from = lowestPrice(photo.variants)
+  const productJsonLd = isForSale && from != null ? {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: photo.title,
@@ -60,7 +68,7 @@ export default async function PrintPage({ params }: Props) {
     offers: {
       '@type': 'AggregateOffer',
       priceCurrency: 'GBP',
-      lowPrice: (lowestPrice / 100).toFixed(2),
+      lowPrice: (from / 100).toFixed(2),
       availability: 'https://schema.org/InStock',
       url: `https://www.archiveone.studio/shop/${photo.slug.current}`,
     },
