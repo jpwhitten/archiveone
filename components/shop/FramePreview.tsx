@@ -324,13 +324,32 @@ const WALL = 'linear-gradient(180deg, #f5f3ef 0%, #efece7 100%)'
 // Daylight falling across the wall from the upper left.
 const WALL_LIGHT = 'radial-gradient(120% 90% at 18% 8%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 60%)'
 
-function RoomScene({ room, g, children }: { room: Room; g: Geometry; children: React.ReactNode }) {
+function RoomScene({
+  room,
+  g,
+  shown,
+  ready,
+  onLoad,
+  children,
+}: {
+  room: Room
+  g: Geometry
+  /** Whether this room is the one on screen; the others wait underneath, loading. */
+  shown: boolean
+  /** The photo has loaded; until then the picture is held back so the two appear together. */
+  ready: boolean
+  onLoad: () => void
+  children?: React.ReactNode
+}) {
   // The photo fills the panel's height and is slid sideways so the picture is centred,
   // without showing past either edge of the photo.
   const stageW = `calc(100cqh * 3 / 2)`
   const pos = hangPosition(room, g.outerW, g.outerH)
   return (
-    <div className="absolute inset-0 [container-type:size]">
+    <div
+      aria-hidden={!shown}
+      className={`absolute inset-0 [container-type:size] transition-opacity duration-200 ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+    >
       <div
         className="absolute top-0 h-full"
         style={{
@@ -346,10 +365,16 @@ function RoomScene({ room, g, children }: { room: Room; g: Geometry; children: R
           placeholder="blur"
           className="object-cover"
           sizes="(min-width: 768px) 60vw, 150vw"
+          onLoad={onLoad}
         />
-        <div className="absolute" style={{ left: cm(pos.left), top: cm(pos.top) }}>
-          {children}
-        </div>
+        {children && (
+          <div
+            className={`absolute transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
+            style={{ left: cm(pos.left), top: cm(pos.top) }}
+          >
+            {children}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -357,38 +382,60 @@ function RoomScene({ room, g, children }: { room: Room; g: Geometry; children: R
 
 export default function FramePreview({ image, size, frame, mount = false, aspectRatio, trim, view: fixedView, panelRatio = PANEL_RATIO }: Props) {
   const [chosenView, setView] = useState<View>('close')
+  // The room asked for, and the last one whose photo was ready. A room stays on screen until
+  // the next one's photo has loaded, so the picture and its room always arrive together.
   const [roomIndex, setRoomIndex] = useState(0)
+  const [lastShown, setLastShown] = useState(0)
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set())
   const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
   const g = geometry(size, frame, mount, aspectRatio)
-  const room = ROOMS[roomIndex]
+  const shownIndex = loaded.has(ROOMS[roomIndex].key) ? roomIndex : lastShown
+  const room = ROOMS[shownIndex]
 
   // Close-up: the scene is sized around the picture, so every size fills the panel.
   const closeH = Math.max(g.outerH / 0.64, g.outerW / 0.7 / panelRatio)
   const closeW = closeH * panelRatio
   const inRoom = view === 'room'
 
-  const turn = (step: number) => setRoomIndex(i => (i + step + ROOMS.length) % ROOMS.length)
+  const turn = (step: number) => {
+    setLastShown(shownIndex)
+    setRoomIndex((roomIndex + step + ROOMS.length) % ROOMS.length)
+  }
+  const markLoaded = (key: string) => setLoaded(prev => (prev.has(key) ? prev : new Set(prev).add(key)))
+  // Rooms to keep loading: the one on screen, the one asked for, and its neighbours either side,
+  // so the next click is usually instant. In the close-up, just the first room, ready to go.
+  const near = (i: number) => (i + ROOMS.length) % ROOMS.length
+  const layers = inRoom
+    ? [...new Set([shownIndex, roomIndex, near(roomIndex - 1), near(roomIndex + 1)])]
+    : [0]
 
   return (
     <div
       className="relative w-full overflow-hidden"
       style={{ aspectRatio: `${panelRatio}`, containerType: 'inline-size', background: WALL }}
     >
-      {inRoom ? (
-        <RoomScene room={room} g={g}>
-          <Print
-            src={src}
-            g={g}
-            frame={frame}
-            light={LIGHT[room.light]}
-            tint={room.tint}
-            aspectRatio={aspectRatio}
-            trim={trim}
-            sizes="(min-width: 1024px) 200px, 40vw"
-          />
-        </RoomScene>
-      ) : (
+      {layers.map(i => {
+        const r = ROOMS[i]
+        const shown = inRoom && i === shownIndex
+        return (
+          <RoomScene key={r.key} room={r} g={g} shown={shown} ready={loaded.has(r.key)} onLoad={() => markLoaded(r.key)}>
+            {inRoom && (shown || i === roomIndex) && (
+              <Print
+                src={src}
+                g={g}
+                frame={frame}
+                light={LIGHT[r.light]}
+                tint={r.tint}
+                aspectRatio={aspectRatio}
+                trim={trim}
+                sizes="(min-width: 1024px) 200px, 40vw"
+              />
+            )}
+          </RoomScene>
+        )
+      })}
+      {!inRoom && (
         <>
           <div className="absolute inset-0" style={{ background: WALL_LIGHT }} />
           <div
