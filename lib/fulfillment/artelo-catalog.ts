@@ -17,6 +17,19 @@ export const ARTELO_SIZE: Record<PrintVariant['size'], string> = {
   '30×30': 'x12x12',
   '40×40': 'x16x16',
   '50×50': 'x20x20',
+  '20×30': 'x8x12',
+  '30×45': 'x12x18',
+  '40×60': 'x16x24',
+  '50×75': 'x20x30',
+}
+
+// Artelo cuts a mat's opening to a standard print size inside a bigger frame. These frames'
+// openings are 3:2 and match the picture sizes (8×12″, 16×24″, 20×30″), so a mounted 3:2
+// print shows the same picture as from Prodigi. Openings are cut about 1/8″ small.
+export const ARTELO_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>> = {
+  '20×30': 'x11x17',
+  '40×60': 'x20x28',
+  '50×75': 'x24x36',
 }
 
 // Our frame label → Artelo frameColor code (oak frames).
@@ -32,24 +45,23 @@ export interface ArteloItemSpec {
   size: string
   frameColor: string
   paperType: string
-  /** A mat around the print. Not offered yet: see arteloSpecFor. */
+  /** A mat around the print: only on the 3:2 frames above. */
   includeMats: boolean
 }
 
 /**
- * The Artelo enum spec for a given size+frame, or null if either is unmapped
+ * The Artelo enum spec for a given size+frame(+mount), or null if it is unmapped
  * (an unmapped variant falls back to the manual email flow).
- * Mounted frames are not mapped yet. Artelo's mats show a smaller standard print size
- * (an A3 frame shows an A4 picture), not the even border Prodigi cuts, so the same mounted
- * size would show a noticeably different picture in the US. They come with sizes that match.
+ * Only 3:2 sizes are mapped with a mount. Artelo's mats show a smaller standard print size
+ * (an A3 frame shows an A4 picture), not the even border Prodigi cuts, so a mounted A-size or
+ * square print would show a noticeably different picture in the US.
  */
 export function arteloSpecFor(
   size: PrintVariant['size'],
   frame: PrintVariant['frame'],
   mount = false
 ): ArteloItemSpec | null {
-  if (mount) return null
-  const sizeCode = ARTELO_SIZE[size]
+  const sizeCode = mount ? (frame === 'Unframed' ? undefined : ARTELO_MOUNTED_SIZE[size]) : ARTELO_SIZE[size]
   const frameColor = ARTELO_FRAME_COLOR[frame]
   if (!sizeCode || !frameColor) return null
   return {
@@ -57,6 +69,6 @@ export function arteloSpecFor(
     size: sizeCode,
     frameColor,
     paperType: ARTELO_PAPER,
-    includeMats: false,
+    includeMats: mount,
   }
 }

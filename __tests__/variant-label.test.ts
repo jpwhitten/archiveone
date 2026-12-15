@@ -1,5 +1,6 @@
 import { cartItemKey, variantLabel } from '@/lib/types'
-import { MOUNT_IMAGE_CM, PAPER_CM, mountBorderFraction, mountImageLabel } from '@/lib/mount'
+import { MOUNTED_FRAME_CM, MOUNT_IMAGE_CM, PAPER_CM, mountBorderFraction, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
+import { sizeFamily } from '@/lib/print-options'
 
 test('variantLabel names size, frame and mount', () => {
   expect(variantLabel({ size: 'A3', frame: 'Black' })).toBe('A3 · Black')
@@ -15,10 +16,26 @@ test('cartItemKey is unchanged for unmounted items and distinct for mounted ones
 
 test('the mounted image is always smaller than the paper, with a sensible border', () => {
   for (const size of Object.keys(PAPER_CM) as (keyof typeof PAPER_CM)[]) {
+    if (sizeFamily(size) === '3:2') continue // the frame grows instead: see the next test
     expect(MOUNT_IMAGE_CM[size].w).toBeLessThan(PAPER_CM[size].w)
     expect(MOUNT_IMAGE_CM[size].h).toBeLessThan(PAPER_CM[size].h)
     expect(mountBorderFraction(size)).toBeGreaterThan(0.03)
     expect(mountBorderFraction(size)).toBeLessThan(0.2)
   }
   expect(mountImageLabel('A3')).toBe('20 × 32 cm')
+})
+
+test('a mounted 3:2 print keeps its size in a bigger frame, in both regions', () => {
+  for (const [size, regions] of Object.entries(MOUNTED_FRAME_CM)) {
+    for (const { frame, image } of Object.values(regions!)) {
+      expect(image.h / image.w).toBeCloseTo(1.5, 1) // a 3:2 opening, so nothing is cropped
+      expect(frame.w - image.w).toBeGreaterThan(7) // a real border on every side
+      expect(frame.h - image.h).toBeGreaterThan(7)
+      expect(Math.abs(image.w - PAPER_CM[size as keyof typeof PAPER_CM].w)).toBeLessThan(1.5)
+    }
+  }
+  expect(Object.keys(MOUNTED_FRAME_CM).sort()).toEqual(['20×30', '40×60', '50×75'])
+  expect(mountedFrameLabel('20×30', 'world')).toBe('30 × 40 cm')
+  expect(mountedFrameLabel('20×30', 'na')).toBe('28 × 43 cm')
+  expect(mountedFrameLabel('A3', 'world')).toBeNull()
 })

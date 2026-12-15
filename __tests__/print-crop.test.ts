@@ -7,9 +7,13 @@ const centreY = (r: { top: number; height: number }) => r.top + r.height / 2
 
 describe('sheetRatio', () => {
   it('turns the paper to match the photo', () => {
-    expect(sheetRatio(0.8, false)).toBeCloseTo(0.7071, 4)
-    expect(sheetRatio(1.5, false)).toBeCloseTo(1.4142, 4)
-    expect(sheetRatio(1.02, true)).toBe(1)
+    expect(sheetRatio(0.8, 'a')).toBeCloseTo(0.7071, 4)
+    expect(sheetRatio(1.5, 'a')).toBeCloseTo(1.4142, 4)
+    expect(sheetRatio(1.02, 'square')).toBe(1)
+    expect(sheetRatio(1.5, '3:2')).toBe(1.5)
+    expect(sheetRatio(2 / 3, '3:2')).toBeCloseTo(2 / 3, 6)
+    // A 3:2 photo on 3:2 paper loses nothing, so there is no crop to move.
+    expect(cropAxis(1.5, sheetRatio(1.5, '3:2'))).toBeNull()
   })
 })
 
@@ -66,7 +70,7 @@ describe('trimFor', () => {
 
   it('stays inside the photo and never gives up more than the paper would', () => {
     for (const ratio of [0.8, 0.75, 2 / 3, 1.5, 1.33]) {
-      const sheet = sheetRatio(ratio, false)
+      const sheet = sheetRatio(ratio, 'a')
       for (const position of [0, 10, 35, 50, 65, 90, 100]) {
         const trim = trimFor(ratio, sheet, position)
         const window = sheetWindow(ratio, sheet, position)
@@ -84,7 +88,7 @@ describe('trimFor', () => {
   // land exactly on the crop that was asked for.
   it('makes the lab’s centred crop land on the wanted window', () => {
     for (const ratio of [0.8, 0.75, 2 / 3, 1.5, 1.33, 1.1]) {
-      const sheet = sheetRatio(ratio, ratio > 0.9 && ratio < 1.2)
+      const sheet = sheetRatio(ratio, ratio > 0.9 && ratio < 1.2 ? 'square' : 'a')
       for (const position of [0, 20, 50, 70, 100]) {
         const printed = visibleRect(ratio, trimFor(ratio, sheet, position), sheet)
         const wanted = sheetWindow(ratio, sheet, position)
@@ -116,7 +120,7 @@ describe('visibleRect', () => {
 
   it('always has the opening’s shape', () => {
     for (const [ratio, position, opening] of [[2 / 3, 0, 0.6235], [2 / 3, 100, A], [0.8, 30, 0.608], [1.5, 80, 1 / 0.648]]) {
-      const v = visibleRect(ratio, trimFor(ratio, sheetRatio(ratio, false), position), opening)
+      const v = visibleRect(ratio, trimFor(ratio, sheetRatio(ratio, 'a'), position), opening)
       expect((ratio * v.width) / v.height).toBeCloseTo(opening, 9)
       expect(centreY(v)).toBeGreaterThan(0)
     }

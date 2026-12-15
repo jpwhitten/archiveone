@@ -12,9 +12,18 @@ function read(): DeliveryRegion {
   return parseRegion(match?.[1]) ?? 'world'
 }
 
+// Every preview, the product page's note and the footer switch read the same cookie, so a
+// change in any of them redraws them all. Coming back to the tab (the region may have been
+// changed in another one) or to a page restored by the back button reads it again too.
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  window.addEventListener('focus', listener)
+  window.addEventListener('pageshow', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('focus', listener)
+    window.removeEventListener('pageshow', listener)
+  }
 }
 
 export function setDeliveryRegion(region: DeliveryRegion) {

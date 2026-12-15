@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs'
 import { prodigiSpecFor } from '../lib/fulfillment/prodigi-catalog'
 import { prodigiBaseUrl, prodigiIsSandbox, prodigiShippingMethod } from '../lib/fulfillment/prodigi'
 import type { PrintVariant } from '../lib/types'
-import { SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
+import { RATIO_3_2_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -79,7 +79,7 @@ async function main() {
   console.log(`\nProdigi ${prodigiIsSandbox() ? 'SANDBOX' : 'LIVE'} · quoting ${method} delivery to ${country}\n`)
 
   interface Sold { size: PrintVariant['size']; frame: PrintVariant['frame']; mount: boolean; price: number }
-  const sold = [...SIZES, ...SQUARE_SIZES].flatMap(size => variantsFor(size)) as Sold[]
+  const sold = [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].flatMap(size => variantsFor(size)) as Sold[]
 
   // 1. Catalogue: one lookup per distinct SKU.
   const products = new Map<string, Product | null>()

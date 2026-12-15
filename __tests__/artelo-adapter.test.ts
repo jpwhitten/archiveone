@@ -93,3 +93,12 @@ describe('arteloOrderBody', () => {
     expect(body.currency).toBe('GBP')
   })
 })
+
+test('a mounted 3:2 print orders the bigger frame with a mat, fitting the photo to the opening', () => {
+  const body = arteloOrderBody(order({ size: '20×30', frame: 'Black', mount: true }))
+  expect(body.items[0].productInfo).toMatchObject({
+    size: 'x11x17',
+    includeMats: true,
+    designs: [{ fitOptions: { canvas: 'MatOpening', style: 'Outside' } }],
+  })
+})

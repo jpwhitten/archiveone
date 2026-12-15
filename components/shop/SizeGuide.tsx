@@ -1,3 +1,5 @@
+import type { SizeFamily } from '@/lib/print-options'
+
 // Visual size comparison. Nested, bottom-left aligned rectangles drawn to a
 // fixed real-world scale, with a human silhouette (~170cm) for reference.
 
@@ -22,18 +24,27 @@ const SQUARE_SIZES: SizeRow[] = [
   { name: '20×20', w: 200, h: 200, cm: '20 × 20 cm' },
 ]
 
+const RATIO_3_2_SIZES: SizeRow[] = [
+  { name: '50×75', w: 500, h: 750, cm: '50 × 75 cm' },
+  { name: '40×60', w: 400, h: 600, cm: '40 × 60 cm' },
+  { name: '30×45', w: 300, h: 450, cm: '30 × 45 cm' },
+  { name: '20×30', w: 200, h: 300, cm: '20 × 30 cm' },
+]
+
+const FAMILIES: Record<SizeFamily, SizeRow[]> = { a: A_SIZES, square: SQUARE_SIZES, '3:2': RATIO_3_2_SIZES }
+
 const HUMAN_CM = 170
 const PX_PER_MM = 280 / 841 // fixed: A1's 841mm height = 280px
 const humanH = HUMAN_CM * 10 * PX_PER_MM
 
 interface Props {
-  square?: boolean
+  family?: SizeFamily
   /** Sizes this photo is sold in. Others are left out of the guide. Omit to show them all. */
   available?: string[]
 }
 
-export default function SizeGuide({ square = false, available }: Props) {
-  const family = square ? SQUARE_SIZES : A_SIZES
+export default function SizeGuide({ family: familyName = 'a', available }: Props) {
+  const family = FAMILIES[familyName]
   const offered = available ? family.filter(s => available.includes(s.name)) : family
   const sizes = offered.length > 0 ? offered : family
   const boxW = sizes[0].w * PX_PER_MM

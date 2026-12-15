@@ -1,4 +1,5 @@
 import type { PrintVariant } from '@/lib/types'
+import { sizeFamily } from '@/lib/print-options'
 
 // Prodigi specifies a product by a SKU plus per-item attributes (e.g. frame colour).
 // All 32 size/frame combinations below were checked against Prodigi's live catalogue on
@@ -25,6 +26,20 @@ export const PRODIGI_SIZE: Record<PrintVariant['size'], string> = {
   '30×30': '12X12',
   '40×40': '16X16',
   '50×50': '20X20',
+  // 3:2: Prodigi names these by inches too (8×12″ is 20×30 cm).
+  '20×30': '8X12',
+  '30×45': '12X18',
+  '40×60': '16X24',
+  '50×75': '20X30',
+}
+
+// A 3:2 print keeps its size when mounted and the frame grows around it, so a mounted 3:2
+// print uses a bigger frame whose mount opening is exactly 3:2 (checked 2026-12-15).
+// 30×45 has no such frame, so it is not sold with a mount.
+export const PRODIGI_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>> = {
+  '20×30': '12X16', // 30×40 cm frame, 20×30 cm opening
+  '40×60': '20X28', // 50×70 cm frame, 40×60 cm opening
+  '50×75': 'A1', // 59.4×84.1 cm frame, 49×73 cm opening
 }
 
 // Our frame label → Prodigi `color` attribute. Unframed has no frame product.
@@ -57,8 +72,11 @@ export function prodigiSpecFor(
   const color = PRODIGI_FRAME_COLOR[frame]
   if (!color) return null
   if (mount) {
+    // 3:2 sizes mount in their own bigger frame; the others in a frame of the same size.
+    const mountedSize = sizeFamily(size) === '3:2' ? PRODIGI_MOUNTED_SIZE[size] : sizeCode
+    if (!mountedSize) return null
     return {
-      sku: `${PRODIGI_MOUNTED_FRAME_PRODUCT}-${sizeCode}`,
+      sku: `${PRODIGI_MOUNTED_FRAME_PRODUCT}-${mountedSize}`,
       attributes: { color, mountColor: PRODIGI_MOUNT_COLOR },
     }
   }
