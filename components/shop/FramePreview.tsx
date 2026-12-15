@@ -103,6 +103,7 @@ const MOULDING_PHOTO: Partial<Record<FrameColour, Record<Side, string>>> = {
 // from the room's light. Pale wood shows a shadow less than black does, so it gets a lighter one.
 const PHOTO_LIGHT = { lit: 'rgba(255,255,255,0.07)', side: 'rgba(0,0,0,0.06)', shade: 'rgba(0,0,0,0.28)' }
 const PHOTO_LIGHT_PALE = { lit: 'rgba(255,255,255,0.05)', side: 'rgba(0,0,0,0.04)', shade: 'rgba(0,0,0,0.14)' }
+const PHOTO_LIGHT_WHITE = { lit: 'rgba(255,255,255,0.08)', side: 'rgba(0,0,0,0.025)', shade: 'rgba(0,0,0,0.09)' }
 
 /** How a side of something raised faces the light: towards it, away from it, or across it. */
 function facing(side: Side, light: Light): 'lit' | 'side' | 'shade' {
@@ -135,7 +136,7 @@ function mouldingStyle(colour: FrameColour, side: Side, light: Light): React.CSS
   const photo = MOULDING_PHOTO[colour]?.[side]
   const layers: string[] = []
   if (photo) {
-    const wash = (colour === 'Black' ? PHOTO_LIGHT : PHOTO_LIGHT_PALE)[lit]
+    const wash = (colour === 'Black' ? PHOTO_LIGHT : colour === 'White' ? PHOTO_LIGHT_WHITE : PHOTO_LIGHT_PALE)[lit]
     layers.push(
       `linear-gradient(${wash}, ${wash})`,
       `url(${photo}) 0 0 / ${horizontal ? 'auto 100%' : '100% auto'} ${horizontal ? 'repeat-x' : 'repeat-y'}`
@@ -241,7 +242,8 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
     <div
       aria-hidden
       className="pointer-events-none absolute inset-0 mix-blend-multiply"
-      style={{ background: `linear-gradient(90deg, ${tint[0]}, ${tint[1]})` }}
+      // A white frame should still read as white against a warm wall, so it takes less of the room's colour.
+      style={{ background: `linear-gradient(90deg, ${tint[0]}, ${tint[1]})`, opacity: frame === 'White' ? 0.4 : 1 }}
     />
   )
 
