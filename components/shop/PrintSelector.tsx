@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import FramePreview from './FramePreview'
 import { setDeliveryRegion, useDeliveryRegion } from './useDeliveryRegion'
 import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
+import { useDialog } from '@/components/ui/useDialog'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
 import { formatPrice } from '@/lib/price'
@@ -132,6 +133,69 @@ function frameNote(kind: Exclude<FrameKind, 'unframed'>, region: DeliveryRegion)
     : 'Shown as made for delivery outside North America: a 2 cm frame.'
 }
 
+/**
+ * The options panel on small screens: the print fills the top, the choices scroll beneath it,
+ * and the price and Add to cart stay at the foot, so a choice and its picture are on screen together.
+ */
+function OptionsSheet({
+  title,
+  setOpen,
+  preview,
+  footer,
+  children,
+}: {
+  title: string
+  /** The panel's state setter, which stays the same from render to render. */
+  setOpen: (open: boolean) => void
+  /** The print, drawn at the width-to-height ratio of the space it is given. */
+  preview: (ratio: number) => React.ReactNode
+  footer: React.ReactNode
+  children: React.ReactNode
+}) {
+  const panel = useRef<HTMLDivElement>(null)
+  const onClose = useCallback(() => setOpen(false), [setOpen])
+  useDialog(true, onClose, panel)
+
+  const stage = useRef<HTMLDivElement>(null)
+  const [ratio, setRatio] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = stage.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setRatio(width / height)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={panel}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Choose size and frame for ${title}`}
+      className="fixed inset-0 z-[60] flex h-dvh flex-col bg-paper animate-sheet-in md:hidden"
+    >
+      <div ref={stage} className="relative h-[42dvh] shrink-0 overflow-hidden bg-mist">
+        {ratio && preview(ratio)}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute left-3 top-3 flex size-9 items-center justify-center rounded-full bg-paper/85 text-ink backdrop-blur-sm"
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M3 3l10 10M13 3L3 13" />
+          </svg>
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">{children}</div>
+      <div className="shrink-0 border-t border-ink/10 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+    </div>
+  )
+}
+
 export default function PrintSelector({ photo }: Props) {
   // `variants` holds only what can be delivered to the visitor's region (metal is North America's).
   const { variants, size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
@@ -179,11 +243,17 @@ export default function PrintSelector({ photo }: Props) {
   const bar = useRef<HTMLDivElement>(null)
   const [buttonBelow, setButtonBelow] = useState(false)
 
-  // On small screens the picture is at the top of the page and the options below it, so once
-  // the picture has scrolled away a small preview is pinned under the header while the options
-  // are on screen, and each choice can be seen as it is made. Null until measured.
-  const [headerBottom, setHeaderBottom] = useState<number | null>(null)
-  const [peek, setPeek] = useState(false)
+  // On small screens the options open in a panel over the page, with the print at the top of
+  // it, so each choice can be seen as it is made without scrolling between the two.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const closeSheet = () => setSheetOpen(false)
+  useEffect(() => {
+    if (!sheetOpen) return
+    const wide = window.matchMedia('(min-width: 768px)')
+    const onChange = () => wide.matches && setSheetOpen(false)
+    wide.addEventListener('change', onChange)
+    return () => wide.removeEventListener('change', onChange)
+  }, [sheetOpen])
   useEffect(() => {
     let frame = 0
     // Measured rather than observed: a jump straight from the foot of the page to the top
@@ -201,11 +271,6 @@ export default function PrintSelector({ photo }: Props) {
         below ? bottom > window.innerHeight - barHeight : top >= window.innerHeight
       )
 
-      const headerEnd = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
-      const gallery = document.getElementById('print-gallery')?.getBoundingClientRect()
-      setHeaderBottom(headerEnd)
-      // Shown from when the picture has gone under the header until the buy button is about to.
-      setPeek(!!gallery && gallery.bottom < headerEnd + 24 && top > headerEnd + 140)
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -220,6 +285,116 @@ export default function PrintSelector({ photo }: Props) {
       window.removeEventListener('resize', schedule)
     }
   }, [])
+
+  const frameLabel = kind === 'unframed' ? 'Unframed print' : `${colour} ${FRAME_DESCRIPTION[kind][region]}`
+
+  // The size, frame and mount choices: in the page on wide screens, in the panel on small ones.
+  // `id` keeps the two sets' headings apart.
+  const optionGroups = (id: string) => (
+    <>
+        <div role="group" aria-labelledby={`${id}-size`}>
+          <OptionHeading id={`${id}-size`} label="Size" value={sizeDimensions(size)} />
+          <div className="space-y-4">
+            {sizeGroups.map(group => (
+              <div key={group.family}>
+                {sizeGroups.length > 1 && (
+                  <p className="text-xs font-mono text-ink/60 mb-2">{familyCaption(group.family, photo.imageAspectRatio)}</p>
+                )}
+                <div className="grid grid-cols-4 gap-2">
+                  {group.sizes.map(s => {
+                    const price = sizePrice(s)
+                    return (
+                      <Option key={s} selected={size === s} onSelect={() => setSize(s)} detail={price != null ? pounds(price) : undefined}>
+                        {s}
+                      </Option>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div role="group" aria-labelledby={`${id}-frame`}>
+          <OptionHeading
+            id={`${id}-frame`}
+            label="Frame"
+            value={frameLabel}
+          />
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {kinds.map(k => {
+              const f = frameOfKind(k)
+              const extra = f ? frameExtra(f) : undefined
+              return (
+                <Option
+                  key={k}
+                  selected={kind === k}
+                  onSelect={() => f && setFrame(f)}
+                  detail={k === 'unframed' ? 'Print only' : extra != null ? `+${pounds(extra)}` : undefined}
+                >
+                  {FRAME_KIND_NAME[k]}
+                </Option>
+              )
+            })}
+          </div>
+          {kind !== 'unframed' && colours.length > 0 && (
+            <div role="group" aria-label="Frame colour" className="mt-2 grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {colours.map(c => {
+                const f = frameStyleFor(kind, c)
+                const extra = f ? frameExtra(f) : undefined
+                return (
+                  <Option key={c} selected={colour === c} onSelect={() => f && setFrame(f)} detail={extra != null ? `+${pounds(extra)}` : undefined}>
+                    <span className="inline-flex items-center gap-2">
+                      <Swatch colour={c} />
+                      {c}
+                    </span>
+                  </Option>
+                )
+              })}
+            </div>
+          )}
+          {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
+              The region is a guess from the visitor's location, so it can be changed here or in the footer. */}
+          {kind !== 'unframed' && (
+            <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
+              {frameNote(kind, region)}{' '}
+              <button
+                type="button"
+                onClick={() => setDeliveryRegion(region === 'na' ? 'world' : 'na')}
+                className="underline underline-offset-4 hover:opacity-50 transition-opacity"
+              >
+                {region === 'na' ? 'Delivering elsewhere?' : 'Delivering to North America?'}
+              </button>
+            </p>
+          )}
+        </div>
+
+        {mountedVariant && (
+          <div role="group" aria-labelledby={`${id}-mount`}>
+            <OptionHeading id={`${id}-mount`} label="Mount" value={mount ? 'White mount' : 'No mount'} />
+            <div className="grid grid-cols-2 gap-2">
+              {[false, true].map(option => (
+                <Option
+                  key={String(option)}
+                  selected={mount === option}
+                  onSelect={() => setWantsMount(option)}
+                  detail={option ? (mountExtra > 0 ? `+${pounds(mountExtra)}` : undefined) : 'Print to the edge'}
+                >
+                  {option ? 'White mount' : 'No mount'}
+                </Option>
+              ))}
+            </div>
+            <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
+              {mount
+                ? mountedFrameLabel(size, region)
+                  ? `The picture stays ${size} cm, nothing cropped; the white mount takes the frame to ${mountedFrameLabel(size, region)}.`
+                  : `The frame stays ${sizeFamily(size) === 'a' ? size : `${size} cm`}; the image shows at about ${mountImageLabel(size)} inside a white mount.`
+                : 'The print fills the frame, edge to edge.'}
+            </p>
+          </div>
+        )}
+    </>
+  )
 
   function handleAddToCart() {
     if (!variant) return
@@ -240,107 +415,26 @@ export default function PrintSelector({ photo }: Props) {
 
   return (
     <div ref={options} className="scroll-mt-24 space-y-8">
-      <div role="group" aria-labelledby="size-heading">
-        <OptionHeading id="size-heading" label="Size" value={sizeDimensions(size)} />
-        <div className="space-y-4">
-          {sizeGroups.map(group => (
-            <div key={group.family}>
-              {sizeGroups.length > 1 && (
-                <p className="text-xs font-mono text-ink/60 mb-2">{familyCaption(group.family, photo.imageAspectRatio)}</p>
-              )}
-              <div className="grid grid-cols-4 gap-2">
-                {group.sizes.map(s => {
-                  const price = sizePrice(s)
-                  return (
-                    <Option key={s} selected={size === s} onSelect={() => setSize(s)} detail={price != null ? pounds(price) : undefined}>
-                      {s}
-                    </Option>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Wide screens: the options in the page, beside the pinned picture */}
+      <div className="hidden space-y-8 md:block">{optionGroups('page')}</div>
 
-      <div role="group" aria-labelledby="frame-heading">
-        <OptionHeading
-          id="frame-heading"
-          label="Frame"
-          value={kind === 'unframed' ? 'Unframed print' : `${colour} ${FRAME_DESCRIPTION[kind][region]}`}
-        />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {kinds.map(k => {
-            const f = frameOfKind(k)
-            const extra = f ? frameExtra(f) : undefined
-            return (
-              <Option
-                key={k}
-                selected={kind === k}
-                onSelect={() => f && setFrame(f)}
-                detail={k === 'unframed' ? 'Print only' : extra != null ? `+${pounds(extra)}` : undefined}
-              >
-                {FRAME_KIND_NAME[k]}
-              </Option>
-            )
-          })}
-        </div>
-        {kind !== 'unframed' && colours.length > 0 && (
-          <div role="group" aria-label="Frame colour" className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {colours.map(c => {
-              const f = frameStyleFor(kind, c)
-              const extra = f ? frameExtra(f) : undefined
-              return (
-                <Option key={c} selected={colour === c} onSelect={() => f && setFrame(f)} detail={extra != null ? `+${pounds(extra)}` : undefined}>
-                  <span className="inline-flex items-center gap-2">
-                    <Swatch colour={c} />
-                    {c}
-                  </span>
-                </Option>
-              )
-            })}
-          </div>
-        )}
-        {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
-            The region is a guess from the visitor's location, so it can be changed here or in the footer. */}
-        {kind !== 'unframed' && (
-          <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
-            {frameNote(kind, region)}{' '}
-            <button
-              type="button"
-              onClick={() => setDeliveryRegion(region === 'na' ? 'world' : 'na')}
-              className="underline underline-offset-4 hover:opacity-50 transition-opacity"
-            >
-              {region === 'na' ? 'Delivering elsewhere?' : 'Delivering to North America?'}
-            </button>
-          </p>
-        )}
-      </div>
-
-      {mountedVariant && (
-        <div role="group" aria-labelledby="mount-heading">
-          <OptionHeading id="mount-heading" label="Mount" value={mount ? 'White mount' : 'No mount'} />
-          <div className="grid grid-cols-2 gap-2">
-            {[false, true].map(option => (
-              <Option
-                key={String(option)}
-                selected={mount === option}
-                onSelect={() => setWantsMount(option)}
-                detail={option ? (mountExtra > 0 ? `+${pounds(mountExtra)}` : undefined) : 'Print to the edge'}
-              >
-                {option ? 'White mount' : 'No mount'}
-              </Option>
-            ))}
-          </div>
-          <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
-            {mount
-              ? mountedFrameLabel(size, region)
-                ? `The picture stays ${size} cm, nothing cropped; the white mount takes the frame to ${mountedFrameLabel(size, region)}.`
-                : `The frame stays ${sizeFamily(size) === 'a' ? size : `${size} cm`}; the image shows at about ${mountImageLabel(size)} inside a white mount.`
-              : 'The print fills the frame, edge to edge.'}
-          </p>
-        </div>
-      )}
+      {/* Small screens: what is chosen, opening the panel to change it */}
+      <button
+        type="button"
+        onClick={() => setSheetOpen(true)}
+        aria-haspopup="dialog"
+        className="flex w-full items-center justify-between gap-4 border border-ink/20 px-4 py-3 text-left md:hidden"
+      >
+        <span className="min-w-0">
+          <span className="block text-xs font-mono tracking-widest uppercase text-ink/60">Size &amp; frame</span>
+          <span className="mt-1 block font-mono text-sm">{sizeDimensions(size)}</span>
+          <span className="block truncate text-xs text-ink/60">
+            {frameLabel}
+            {mount ? ' · white mount' : ''}
+          </span>
+        </span>
+        <span className="shrink-0 text-xs font-mono tracking-widest uppercase underline underline-offset-4">Change</span>
+      </button>
 
       <div>
         {variant && (
@@ -374,49 +468,47 @@ export default function PrintSelector({ photo }: Props) {
       </div>
 
       {/* In <body>, so these are pinned to the window rather than to the page's entry animation */}
-      {headerBottom != null && variant &&
+      {sheetOpen &&
         createPortal(
-          <div
-            inert={!peek}
-            style={{ top: headerBottom }}
-            className={`fixed inset-x-0 z-40 border-b border-ink/10 bg-paper transition-[opacity,transform] duration-200 md:hidden ${
-              peek ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
-            }`}
+          <OptionsSheet
+            title={photo.title}
+            setOpen={setSheetOpen}
+            preview={ratio => (
+              <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} panelRatio={ratio} />
+            )}
+            footer={
+              <div className="flex items-center gap-4">
+                <div className="min-w-0 flex-1" aria-live="polite">
+                  {variant && <span className="block font-mono text-base leading-tight">{formatPrice(variant.price)}</span>}
+                  <span className="block truncate text-xs text-ink/60">{variantLabel({ size, frame, mount })}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={!variant || isSoldOut}
+                  onClick={() => {
+                    // Closed in the same update as the cart opens, so the page's scroll lock passes
+                    // from one panel to the other rather than being left on.
+                    closeSheet()
+                    handleAddToCart()
+                  }}
+                  className="shrink-0 bg-ink px-6 py-3 text-xs font-mono tracking-widest uppercase text-paper disabled:bg-ink/20"
+                >
+                  {isSoldOut ? 'Sold out' : inCart ? 'Add another' : 'Add to cart'}
+                </button>
+              </div>
+            }
           >
-            <button
-              type="button"
-              onClick={() => {
-                const gallery = document.getElementById('print-gallery')
-                if (gallery) window.scrollTo({ top: gallery.getBoundingClientRect().top + window.scrollY - headerBottom, behavior: 'smooth' })
-              }}
-              className="flex w-full items-center gap-4 px-6 py-2 text-left"
-              aria-label={`${variantLabel({ size, frame, mount })}. See the print larger`}
-            >
-              {/* Drawn at a normal size and scaled down, so the frame and mount keep their proportions */}
-              <span aria-hidden className="relative block size-24 shrink-0 overflow-hidden">
-                <span className="absolute left-0 top-0 block w-72 origin-top-left scale-[0.3333]">
-                  <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} view="close" panelRatio={1} />
-                </span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-mono text-sm leading-tight">{sizeDimensions(size)}</span>
-                <span className="mt-1 block truncate text-xs text-ink/60">
-                  {frame === 'Unframed' ? 'Unframed' : `${frame} frame`}
-                  {mount ? ' · white mount' : ''} · {formatPrice(variant.price)}
-                </span>
-                <span className="mt-1 block text-xs text-ink/60 underline underline-offset-2">See it larger</span>
-              </span>
-            </button>
-          </div>,
+            <div className="space-y-7">{optionGroups('sheet')}</div>
+          </OptionsSheet>,
           document.body
         )}
 
-      {buttonBelow && variant && !isSoldOut &&
+      {buttonBelow && !sheetOpen && variant && !isSoldOut &&
         createPortal(
           <div ref={bar} className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
             <button
               type="button"
-              onClick={() => options.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => setSheetOpen(true)}
               className="min-w-0 flex-1 text-left"
               aria-label={`${variantLabel({ size, frame, mount })}, ${formatPrice(variant.price)}. Change size or frame`}
             >
