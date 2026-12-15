@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import FramePreview from './FramePreview'
+import { setDeliveryRegion, useDeliveryRegion } from './useDeliveryRegion'
 import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
@@ -19,6 +20,7 @@ interface Props {
 export default function PrintSelector({ photo }: Props) {
   const { size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
   const { addItem, openCart, items } = useCart()
+  const region = useDeliveryRegion()
 
   const isSoldOut = photo.editionSize != null && photo.editionSold >= photo.editionSize
   const inCart = items.some(i => cartItemKey(i) === cartItemKey({ photoId: photo._id, size, frame, mount }))
@@ -109,6 +111,22 @@ export default function PrintSelector({ photo }: Props) {
             </button>
           ))}
         </div>
+        {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
+            The region is a guess from the visitor's location, so it can be changed here or in the footer. */}
+        {frame !== 'Unframed' && (
+          <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
+            {region === 'na'
+              ? 'Shown as made for North America: a slim 1.4 cm frame.'
+              : 'Shown as made for delivery outside North America: a 2 cm frame.'}{' '}
+            <button
+              type="button"
+              onClick={() => setDeliveryRegion(region === 'na' ? 'world' : 'na')}
+              className="underline underline-offset-4 hover:opacity-50 transition-opacity"
+            >
+              {region === 'na' ? 'Delivering elsewhere?' : 'Delivering to North America?'}
+            </button>
+          </p>
+        )}
       </div>
 
       {mountedVariant && (

@@ -1,6 +1,5 @@
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
-
-const ARTELO_COUNTRIES = new Set(['US', 'CA', 'MX'])
+import { regionForCountry } from '@/lib/delivery-region'
 
 interface DispatchDeps {
   artelo?: FulfilmentProvider
@@ -25,7 +24,8 @@ export async function dispatch(
   // North America → Artelo; everywhere else → Prodigi. Each country has exactly one automated
   // provider, so a failed submission can only ever fall through to the manual email.
   let automated: FulfilmentProvider | undefined
-  if (ARTELO_COUNTRIES.has(order.country)) {
+  // The same split the shop's preview uses to pick which frame to show.
+  if (regionForCountry(order.country) === 'na') {
     if (arteloEnabled) automated = artelo
   } else if (prodigiEnabled) {
     automated = prodigi

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import NewsletterForm from '@/components/layout/NewsletterForm'
+import RegionSwitch from '@/components/layout/RegionSwitch'
 import { CONTACT_EMAIL, POLICY_LINKS } from '@/lib/site'
 
 const LINKS = [...POLICY_LINKS, { href: '/about', label: 'About' }]
@@ -25,6 +26,8 @@ export default function Footer() {
           >
             {CONTACT_EMAIL}
           </a>
+
+          <RegionSwitch />
         </div>
       </div>
 
