@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
+import { createLocalStore } from '@/lib/local-store'
 
 interface WishlistContextValue {
   ids: string[]
@@ -10,33 +11,22 @@ interface WishlistContextValue {
 
 const WishlistContext = createContext<WishlistContextValue | null>(null)
 
-const STORAGE_KEY = 'archiveone-wishlist'
+const EMPTY: string[] = []
+
+const store = createLocalStore<string[]>('archiveone-wishlist', EMPTY, raw =>
+  Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : EMPTY
+)
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const [ids, setIds] = useState<string[]>([])
+  const ids = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY)
-      if (stored) setIds(JSON.parse(stored))
-    } catch {}
+  const toggle = useCallback((photoId: string) => {
+    store.set(prev => (prev.includes(photoId) ? prev.filter(id => id !== photoId) : [...prev, photoId]))
   }, [])
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids))
-  }, [ids])
+  const value = useMemo(() => ({ ids, toggle, has: (id: string) => ids.includes(id) }), [ids, toggle])
 
-  function toggle(photoId: string) {
-    setIds(prev =>
-      prev.includes(photoId) ? prev.filter(id => id !== photoId) : [...prev, photoId]
-    )
-  }
-
-  return (
-    <WishlistContext.Provider value={{ ids, toggle, has: id => ids.includes(id) }}>
-      {children}
-    </WishlistContext.Provider>
-  )
+  return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>
 }
 
 export function useWishlist() {

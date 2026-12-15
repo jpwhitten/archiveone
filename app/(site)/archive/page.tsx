@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import SanityImage from '@/components/ui/SanityImage'
 import { getArchiveCollections } from '@/lib/sanity/queries'
 import { urlFor } from '@/lib/sanity/image'
 import { pageMetadata } from '@/lib/seo'
@@ -33,8 +33,9 @@ export default async function ArchivePage() {
             <Link key={c._id} href={`/archive/${c.slug.current}`} className="group block">
               <div className="relative aspect-[4/3] overflow-hidden bg-mist">
                 {c.cover && (
-                  <Image
-                    src={urlFor(c.cover).width(1400).height(1050).fit('crop').quality(90).url()}
+                  <SanityImage
+                    src={urlFor(c.cover).width(1600).height(1200).fit('crop').url()}
+                    quality={85}
                     alt={c.title}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"

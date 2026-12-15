@@ -9,35 +9,31 @@ import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
-import { mountImageLabel, mountedFrameLabel } from '@/lib/mount'
-import { FRAME_KINDS, FRAME_KIND_NAME, PRINT_SIZES as SIZES, familiesOf, frameColour, frameKind, frameStyleFor, sizeFamily, type FrameColour, type FrameKind, type SizeFamily } from '@/lib/print-options'
+import { formatPrice } from '@/lib/price'
+import LocalPrice from './LocalPrice'
+import { PAPER_CM, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
+import { frameAt, resolveChoice } from '@/lib/print-choice'
+import {
+  FRAME_KINDS,
+  FRAME_KIND_NAME,
+  PRINT_SIZES as SIZES,
+  familiesOf,
+  frameColour,
+  frameKind,
+  frameStyleFor,
+  sizeFamily,
+  type FrameColour,
+  type FrameKind,
+  type FrameStyle,
+  type PrintSize,
+  type SizeFamily,
+} from '@/lib/print-options'
+import type { DeliveryRegion } from '@/lib/delivery-region'
 import { cropAxis, cropLoss, sheetRatio, usesCrop } from '@/lib/print-crop'
 import type { Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
-}
-
-const COLOURS: FrameColour[] = ['Black', 'White', 'Natural', 'Silver', 'Gold']
-const SWATCH: Record<FrameColour, string> = {
-  Black: '#1f1f1f',
-  White: '#f6f5f2',
-  Natural: '#d7ba8a',
-  Silver: 'linear-gradient(135deg, #eef0f1, #a3a7ab)',
-  Gold: 'linear-gradient(135deg, #f1dfa6, #b08d47)',
-}
-
-/** What the visitor is looking at, by frame kind and region (the frames are made near them). */
-function frameNote(kind: FrameKind, region: 'na' | 'world'): string {
-  if (kind === 'metal') return 'Slim aluminium, 1.1 cm wide. Made in the US, for delivery to North America only.'
-  if (kind === 'gallery') {
-    return region === 'na'
-      ? 'Shown as made for North America: solid oak, 1.8 cm wide and 2.6 cm deep, with real glass.'
-      : 'Shown as made for delivery outside North America: a deep box frame, 2 cm wide and 3.3 cm off the wall.'
-  }
-  return region === 'na'
-    ? 'Shown as made for North America: a slim 1.4 cm frame.'
-    : 'Shown as made for delivery outside North America: a 2 cm frame.'
 }
 
 const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
@@ -51,7 +47,93 @@ function familyCaption(family: SizeFamily, imageRatio?: number) {
   return `${FAMILY_NAME[family]} · about ${Math.round(loss * 100)}% trimmed ${edges}`
 }
 
+/** "£35" or "£35.50". */
+function pounds(pence: number) {
+  return `£${(pence / 100).toFixed(pence % 100 === 0 ? 0 : 2)}`
+}
+
+/** "A4 · 21 × 29.7 cm" or "20 × 30 cm". */
+function sizeDimensions(size: PrintSize) {
+  const { w, h } = PAPER_CM[size]
+  const cm = `${w} × ${h} cm`
+  return sizeFamily(size) === 'a' ? `${size} · ${cm}` : cm
+}
+
+function OptionHeading({ id, label, value }: { id: string; label: string; value: string }) {
+  return (
+    <p id={id} className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">
+      {label}
+      <span className="sr-only">:</span>
+      <span className="normal-case tracking-normal text-ink"> · {value}</span>
+    </p>
+  )
+}
+
+function Option({
+  selected,
+  onSelect,
+  detail,
+  children,
+}: {
+  selected: boolean
+  onSelect: () => void
+  detail?: string
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`flex min-w-0 flex-col items-center justify-center gap-0.5 border px-2 py-2.5 font-mono transition-colors ${
+        selected ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
+      }`}
+    >
+      <span className="text-sm leading-tight">{children}</span>
+      {detail && <span className={`text-[11px] leading-tight ${selected ? 'text-paper/70' : 'text-ink/50'}`}>{detail}</span>}
+    </button>
+  )
+}
+
+// Matches the mouldings drawn in FramePreview.
+const COLOURS: FrameColour[] = ['Black', 'White', 'Natural', 'Silver', 'Gold']
+const SWATCH: Record<FrameColour, string> = {
+  Black: '#1f1f1f',
+  White: '#ffffff',
+  Natural: '#d7ba8a',
+  Silver: 'linear-gradient(135deg, #eef0f1, #a3a7ab)',
+  Gold: 'linear-gradient(135deg, #f1dfa6, #b08d47)',
+}
+
+function Swatch({ colour }: { colour: FrameColour | null }) {
+  if (!colour) {
+    return <span aria-hidden className="size-3 shrink-0 border border-dashed border-current opacity-60" />
+  }
+  return <span aria-hidden className="size-3 shrink-0 border border-ink/30" style={{ background: SWATCH[colour] }} />
+}
+
+/** What a kind of frame is, as made for the visitor's region. */
+const FRAME_DESCRIPTION: Record<Exclude<FrameKind, 'unframed'>, Record<DeliveryRegion, string>> = {
+  classic: { world: 'wood frame', na: 'wood frame' },
+  gallery: { world: 'box frame', na: 'oak frame, real glass' },
+  metal: { world: 'aluminium frame', na: 'aluminium frame' },
+}
+
+/** The note under the frame options: what is shown, sized as made for the visitor's region. */
+function frameNote(kind: Exclude<FrameKind, 'unframed'>, region: DeliveryRegion): string {
+  if (kind === 'metal') return 'Slim aluminium, 1.1 cm wide. Made in the US, for delivery to North America only.'
+  if (kind === 'gallery') {
+    return region === 'na'
+      ? 'Shown as made for North America: solid oak, 1.8 cm wide and 2.6 cm deep, with real glass.'
+      : 'Shown as made for delivery outside North America: a deep box frame, 2 cm wide and 3.3 cm off the wall.'
+  }
+  return region === 'na'
+    ? 'Shown as made for North America: a slim 1.4 cm frame.'
+    : 'Shown as made for delivery outside North America: a 2 cm frame.'
+}
+
 export default function PrintSelector({ photo }: Props) {
+  // `variants` holds only what can be delivered to the visitor's region (metal is North America's).
   const { variants, size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
   const { addItem, openCart, items } = useCart()
   const region = useDeliveryRegion()
@@ -69,23 +151,49 @@ export default function PrintSelector({ photo }: Props) {
   // The frame is picked as a kind, then a colour; both offer only what is sold at this size here.
   const atSize = variants.filter(v => v.size === size)
   const kind = frameKind(frame)
+  const colour = frameColour(frame)
   const kinds = FRAME_KINDS.filter(k => atSize.some(v => frameKind(v.frame) === k))
   const colours = COLOURS.filter(c => atSize.some(v => frameKind(v.frame) === kind && frameColour(v.frame) === c))
-  const pickKind = (k: FrameKind) =>
-    setFrame(frameStyleFor(k, frameColour(frame)) ?? atSize.find(v => frameKind(v.frame) === k)?.frame ?? frame)
+  // A kind keeps the colour already chosen where it has it, else its first.
+  const frameOfKind = (k: FrameKind) => {
+    const same = frameStyleFor(k, colour)
+    return same && atSize.some(v => v.frame === same) ? same : atSize.find(v => frameKind(v.frame) === k)?.frame
+  }
+
+  // What each option would cost, so the price can be read before anything is picked.
+  // A size shows the full price with the frame and mount chosen (or unframed, where that
+  // frame is not made at the size); a frame shows what it adds to the unframed print.
+  const plainPrice = (s: PrintSize, f: FrameStyle) =>
+    variants.find(v => v.size === s && v.frame === f && !v.mount)?.price
+  const sizePrice = (s: PrintSize) => resolveChoice(variants, s, frameAt(variants, s, frame), mount).variant?.price
+  const frameExtra = (f: FrameStyle) => {
+    const framed = plainPrice(size, f)
+    const unframed = plainPrice(size, 'Unframed')
+    return framed != null && unframed != null ? framed - unframed : undefined
+  }
 
   // On small screens the Add to cart button starts well below the first screen, so until it
   // scrolls into view a slim bar at the foot of the window offers the same thing.
   const options = useRef<HTMLDivElement>(null)
   const buyButton = useRef<HTMLButtonElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
   const [buttonBelow, setButtonBelow] = useState(false)
   useEffect(() => {
     let frame = 0
     // Measured rather than observed: a jump straight from the foot of the page to the top
     // never passes "in view", so an intersection observer would miss it.
+    // Two thresholds, not one: on phones the window's height changes as the browser's toolbar
+    // slides in and out while scrolling, so a single line near the button would flip the bar on
+    // and off. It appears once the button has gone below the window, and goes only once the
+    // button sits wholly above where the bar would be.
     const measure = () => {
       const button = buyButton.current
-      if (button) setButtonBelow(button.getBoundingClientRect().top >= window.innerHeight)
+      if (!button) return
+      const { top, bottom } = button.getBoundingClientRect()
+      const barHeight = bar.current?.offsetHeight ?? 80
+      setButtonBelow(below =>
+        below ? bottom > window.innerHeight - barHeight : top >= window.innerHeight
+      )
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -125,62 +233,65 @@ export default function PrintSelector({ photo }: Props) {
         <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} />
       </div>
 
-      <div>
-        <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Size</p>
+      <div role="group" aria-labelledby="size-heading">
+        <OptionHeading id="size-heading" label="Size" value={sizeDimensions(size)} />
         <div className="space-y-4">
           {sizeGroups.map(group => (
             <div key={group.family}>
               {sizeGroups.length > 1 && (
                 <p className="text-xs font-mono text-ink/60 mb-2">{familyCaption(group.family, photo.imageAspectRatio)}</p>
               )}
-              <div className="flex gap-2 flex-wrap">
-                {group.sizes.map(s => (
-                  <button
-                    key={s}
-                    onClick={() => setSize(s)}
-                    className={`px-4 py-2 text-sm font-mono border transition-colors ${
-                      size === s ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <div className="grid grid-cols-4 gap-2">
+                {group.sizes.map(s => {
+                  const price = sizePrice(s)
+                  return (
+                    <Option key={s} selected={size === s} onSelect={() => setSize(s)} detail={price != null ? pounds(price) : undefined}>
+                      {s}
+                    </Option>
+                  )
+                })}
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div>
-        <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Frame</p>
-        <div className="flex gap-2 flex-wrap">
-          {kinds.map(k => (
-            <button
-              key={k}
-              onClick={() => pickKind(k)}
-              className={`px-4 py-2 text-sm font-mono border transition-colors ${
-                kind === k ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
-              }`}
-            >
-              {FRAME_KIND_NAME[k]}
-            </button>
-          ))}
+      <div role="group" aria-labelledby="frame-heading">
+        <OptionHeading
+          id="frame-heading"
+          label="Frame"
+          value={kind === 'unframed' ? 'Unframed print' : `${colour} ${FRAME_DESCRIPTION[kind][region]}`}
+        />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {kinds.map(k => {
+            const f = frameOfKind(k)
+            const extra = f ? frameExtra(f) : undefined
+            return (
+              <Option
+                key={k}
+                selected={kind === k}
+                onSelect={() => f && setFrame(f)}
+                detail={k === 'unframed' ? 'Print only' : extra != null ? `+${pounds(extra)}` : undefined}
+              >
+                {FRAME_KIND_NAME[k]}
+              </Option>
+            )
+          })}
         </div>
         {kind !== 'unframed' && colours.length > 0 && (
-          <div className="flex gap-2 flex-wrap mt-3" role="group" aria-label="Frame colour">
-            {colours.map(c => (
-              <button
-                key={c}
-                onClick={() => setFrame(frameStyleFor(kind, c) ?? frame)}
-                aria-pressed={frameColour(frame) === c}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-mono border transition-colors ${
-                  frameColour(frame) === c ? 'border-ink' : 'border-ink/20 hover:border-ink'
-                }`}
-              >
-                <span aria-hidden className="h-3 w-3 rounded-full border border-ink/20" style={{ background: SWATCH[c] }} />
-                {c}
-              </button>
-            ))}
+          <div role="group" aria-label="Frame colour" className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {colours.map(c => {
+              const f = frameStyleFor(kind, c)
+              const extra = f ? frameExtra(f) : undefined
+              return (
+                <Option key={c} selected={colour === c} onSelect={() => f && setFrame(f)} detail={extra != null ? `+${pounds(extra)}` : undefined}>
+                  <span className="inline-flex items-center gap-2">
+                    <Swatch colour={c} />
+                    {c}
+                  </span>
+                </Option>
+              )
+            })}
           </div>
         )}
         {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
@@ -200,22 +311,18 @@ export default function PrintSelector({ photo }: Props) {
       </div>
 
       {mountedVariant && (
-        <div>
-          <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Mount</p>
-          <div className="flex gap-2 flex-wrap">
+        <div role="group" aria-labelledby="mount-heading">
+          <OptionHeading id="mount-heading" label="Mount" value={mount ? 'White mount' : 'No mount'} />
+          <div className="grid grid-cols-2 gap-2">
             {[false, true].map(option => (
-              <button
+              <Option
                 key={String(option)}
-                onClick={() => setWantsMount(option)}
-                aria-pressed={mount === option}
-                className={`px-4 py-2 text-sm font-mono border transition-colors ${
-                  mount === option ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
-                }`}
+                selected={mount === option}
+                onSelect={() => setWantsMount(option)}
+                detail={option ? (mountExtra > 0 ? `+${pounds(mountExtra)}` : undefined) : 'Print to the edge'}
               >
-                {option
-                  ? `White mount${mountExtra > 0 ? ` +£${(mountExtra / 100).toFixed(mountExtra % 100 === 0 ? 0 : 2)}` : ''}`
-                  : 'No mount'}
-              </button>
+                {option ? 'White mount' : 'No mount'}
+              </Option>
             ))}
           </div>
           <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
@@ -230,7 +337,10 @@ export default function PrintSelector({ photo }: Props) {
 
       <div>
         {variant && (
-          <p className="text-2xl font-mono">£{(variant.price / 100).toFixed(2)}</p>
+          <>
+            <p className="text-2xl font-mono">{formatPrice(variant.price)}</p>
+            <LocalPrice pence={variant.price} explain className="mt-1 block text-xs font-mono" />
+          </>
         )}
         <p className="text-xs font-mono text-ink/60 mt-1">
           {photo.editionSize
@@ -259,14 +369,14 @@ export default function PrintSelector({ photo }: Props) {
       {/* In <body>, so it is pinned to the window rather than to the page's entry animation */}
       {buttonBelow && variant && !isSoldOut &&
         createPortal(
-          <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+          <div ref={bar} className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
             <button
               type="button"
               onClick={() => options.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               className="min-w-0 flex-1 text-left"
-              aria-label={`${variantLabel({ size, frame, mount })}, £${(variant.price / 100).toFixed(2)}. Change size or frame`}
+              aria-label={`${variantLabel({ size, frame, mount })}, ${formatPrice(variant.price)}. Change size or frame`}
             >
-              <span className="block font-mono text-base leading-tight">£{(variant.price / 100).toFixed(2)}</span>
+              <span className="block font-mono text-base leading-tight">{formatPrice(variant.price)}</span>
               <span className="block truncate text-xs text-ink/60">
                 {variantLabel({ size, frame, mount })} · <span className="underline underline-offset-2">Change</span>
               </span>

@@ -1,3 +1,13 @@
+// The site's public address. Links in emails use NEXT_PUBLIC_SITE_URL when it is set (so a
+// preview deployment links to itself); everything a search engine reads uses this.
+export const SITE_URL = 'https://www.archiveone.studio'
+export const SITE_DOMAIN = 'archiveone.studio'
+
+/** A full address on the public site, e.g. absoluteUrl('/shop') → https://www.archiveone.studio/shop */
+export function absoluteUrl(path: string): string {
+  return new URL(path, SITE_URL).toString().replace(/\/$/, '')
+}
+
 // Details shared by the footer and the policy pages.
 export const CONTACT_EMAIL = 'info@archiveone.studio'
 

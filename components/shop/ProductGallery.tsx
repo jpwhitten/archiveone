@@ -6,7 +6,7 @@ import ZoomableImage from './ZoomableImage'
 import { usePrintChoice } from './PrintChoice'
 import WishlistButton from '@/components/wishlist/WishlistButton'
 import { usesCrop } from '@/lib/print-crop'
-import type { Photo } from '@/lib/types'
+import { photoAlt, type Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
@@ -68,7 +68,7 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
               className="relative"
               style={{ width: `min(100cqw - var(--pad), (100cqh - var(--pad)) * ${ratio})` }}
             >
-              <ZoomableImage src={src} fullSrc={fullSrc} alt={photo.title} blurDataURL={photo.lqip} />
+              <ZoomableImage src={src} fullSrc={fullSrc} alt={photoAlt(photo)} blurDataURL={photo.lqip} />
               <div className="absolute top-3 right-3 lg:top-4 lg:right-4">
                 <WishlistButton photoId={photo._id} photoSlug={photo.slug.current} />
               </div>

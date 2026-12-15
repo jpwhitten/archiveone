@@ -1,4 +1,5 @@
 import { safeTrackingUrl } from '@/lib/tracking-url'
+import { SITE_DOMAIN } from '@/lib/site'
 
 export { safeTrackingUrl }
 
@@ -92,7 +93,7 @@ export function buildShippingEmail(input: ShippingEmailInput): { subject: string
       </div>
     </td></tr>
   </table>
-  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">Questions? Reply to this email · archiveone.studio</div>
+  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">Questions? Reply to this email · ${SITE_DOMAIN}</div>
 </div>`
 
   const subject = `${test ? '[Test] ' : ''}${headline} — Archive Nº1 order ${orderRef}`

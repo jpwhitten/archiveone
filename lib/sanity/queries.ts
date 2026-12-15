@@ -9,7 +9,7 @@ import type { Photo, Collection, SanityImage } from '@/lib/types'
 const appliedCrop = 'defined(printCrop.file.asset) && printCrop.source == printFile.asset._ref'
 
 const photoFields = groq`
-  _id, title, slug, image, description, location,
+  _id, title, slug, image, alt, description, location,
   featured, forSale, editionSize, editionSold,
   variants, maxSize, mockupImages,
   "printTrim": select(${appliedCrop} => printCrop.rect),
