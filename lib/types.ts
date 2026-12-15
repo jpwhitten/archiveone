@@ -29,6 +29,8 @@ export interface Photo {
   title: string
   slug: { current: string }
   image: SanityImage
+  /** What the photograph shows, for screen readers. */
+  alt?: string
   description?: string
   location?: string
   collections?: Collection[]
@@ -57,6 +59,11 @@ export interface CartItem {
   price: number
   stripePriceId: string
   quantity: number
+}
+
+/** The text alternative for a photo: its description of what it shows, or else its title. */
+export function photoAlt(photo: Pick<Photo, 'title' | 'alt'>): string {
+  return photo.alt?.trim() || photo.title
 }
 
 export function cartItemKey(item: Pick<CartItem, 'photoId' | 'size' | 'frame' | 'mount'>): string {

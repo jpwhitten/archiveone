@@ -1,66 +1,68 @@
 import { NextResponse } from 'next/server'
+import { groq } from 'next-sanity'
 import { getStripe } from '@/lib/stripe'
 import { sanityClient } from '@/lib/sanity/client'
-import { groq } from 'next-sanity'
 import { isSoldOut } from '@/lib/sold-out'
 import { SHIPPING_COUNTRY_CODES } from '@/lib/shipping-countries'
-import { withinMaxSize } from '@/lib/print-options'
-import type { CartItem } from '@/lib/types'
+import { checkBasket, parseCheckoutRequest, type PhotoForCheckout } from '@/lib/checkout'
 
 export const dynamic = 'force-dynamic'
+
+const STATUS = { invalid: 400, unavailable: 409, 'prices-changed': 409 } as const
 
 export async function POST(req: Request) {
   if (isSoldOut()) {
     return NextResponse.json({ error: 'Everything is currently sold out' }, { status: 409 })
   }
 
-  const { items }: { items: CartItem[] } = await req.json()
-
-  if (!items || items.length === 0) {
-    return NextResponse.json({ error: 'No items' }, { status: 400 })
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   }
 
-  const stripe = getStripe()
+  const request = parseCheckoutRequest(body)
+  if ('kind' in request) {
+    return NextResponse.json({ error: request.message }, { status: STATUS[request.kind] })
+  }
 
-  // Check edition availability and size limits server-side before creating session
-  for (const item of items) {
-    const photo = await sanityClient.fetch(
-      groq`*[_type == "photo" && _id == $id][0]{
-        editionSize, editionSold, maxSize,
-        "size": variants[stripePriceId == $priceId][0].size
-      }`,
-      { id: item.photoId, priceId: item.stripePriceId ?? '' }
+  const photos = await sanityClient.fetch<PhotoForCheckout[]>(
+    groq`*[_type == "photo" && _id in $ids]{
+      _id, title, forSale, editionSize, editionSold, maxSize,
+      variants[]{ stripePriceId, size, price }
+    }`,
+    { ids: [...new Set(request.lines.map(l => l.photoId))] }
+  )
+
+  const problem = checkBasket(request.lines, photos)
+  if (problem) {
+    return NextResponse.json(
+      { error: problem.message, ...(problem.kind === 'prices-changed' ? { prices: problem.prices } : {}) },
+      { status: STATUS[problem.kind] }
     )
-    // A basket can outlive a change to the photo's largest print size.
-    if (photo?.size && !withinMaxSize(photo.size, photo.maxSize)) {
-      return NextResponse.json(
-        { error: `${item.photoTitle} is no longer available at ${photo.size}. Remove it from your cart and choose another size.` },
-        { status: 409 }
-      )
-    }
-    if (photo?.editionSize != null && photo.editionSold >= photo.editionSize) {
-      return NextResponse.json(
-        { error: `${item.photoTitle} is sold out` },
-        { status: 409 }
-      )
-    }
   }
 
-  const session = await stripe.checkout.sessions.create({
-    mode: 'payment',
-    line_items: items.map(item => ({
-      price: item.stripePriceId,
-      quantity: item.quantity > 0 ? item.quantity : 1,
-    })),
-    shipping_address_collection: {
-      allowed_countries: SHIPPING_COUNTRY_CODES,
+  const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin
+  const stripe = getStripe()
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: 'payment',
+      line_items: request.lines.map(line => ({ price: line.stripePriceId, quantity: line.quantity })),
+      shipping_address_collection: {
+        allowed_countries: SHIPPING_COUNTRY_CODES,
+      },
+      // Shows Stripe's "Add promotion code" box. Off unless there are codes to enter.
+      ...(process.env.STRIPE_PROMOTION_CODES === 'true' ? { allow_promotion_codes: true } : {}),
+      success_url: `${site}/order/success?session_id={CHECKOUT_SESSION_ID}`,
+      // Back to the page they checked out from, where the cart is still waiting.
+      cancel_url: new URL(request.returnPath, site).toString(),
+      metadata: {
+        items: JSON.stringify(request.lines.map(l => ({ photoId: l.photoId, stripePriceId: l.stripePriceId }))),
+      },
     },
-    success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/order/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/shop`,
-    metadata: {
-      items: JSON.stringify(items.map(i => ({ photoId: i.photoId, stripePriceId: i.stripePriceId }))),
-    },
-  })
+    request.attemptId ? { idempotencyKey: `checkout/${request.attemptId}` } : undefined
+  )
 
   return NextResponse.json({ url: session.url })
 }

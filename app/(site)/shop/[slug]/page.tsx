@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import Image from 'next/image'
+import SanityImage from '@/components/ui/SanityImage'
 import { getPhotoBySlug, getAllPhotos, getRelatedPhotos } from '@/lib/sanity/queries'
 import { urlFor } from '@/lib/sanity/image'
 import PrintSelector from '@/components/shop/PrintSelector'
@@ -52,7 +52,7 @@ export default async function PrintPage({ params }: Props) {
   const soldOut = isSoldOut()
   const sizeFamilies = familiesOf(photo.variants?.map(v => v.size))
   const isForSale = !soldOut && photo.forSale && (photo.variants?.length ?? 0) > 0
-  const mainSrc = urlFor(photo.image).width(1800).quality(90).auto('format').url()
+  const mainSrc = urlFor(photo.image).width(2400).url()
   const related = await getRelatedPhotos(
     photo._id,
     photo.collections?.map(c => c.slug.current) ?? []
@@ -113,15 +113,15 @@ export default async function PrintPage({ params }: Props) {
         {photo.mockupImages && photo.mockupImages.length > 0 && (
           <div className="grid grid-cols-3 gap-px mt-px">
             {photo.mockupImages.map((img, i) => {
-              const src = urlFor(img).width(400).height(400).fit('crop').auto('format').url()
+              const src = urlFor(img).width(600).height(600).fit('crop').url()
               return (
                 <div key={i} className="relative aspect-square bg-mist">
-                  <Image
+                  <SanityImage
                     src={src}
-                    alt={`${photo.title} room mockup ${i + 1}`}
+                    alt={`${photo.title} shown framed in a room, view ${i + 1}`}
                     fill
                     className="object-cover"
-                    sizes="200px"
+                    sizes="(min-width: 768px) 17vw, 33vw"
                   />
                 </div>
               )

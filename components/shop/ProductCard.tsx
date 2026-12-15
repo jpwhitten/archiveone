@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import SanityImage from '@/components/ui/SanityImage'
 import { urlFor } from '@/lib/sanity/image'
 import { isSoldOut as soldOutMode } from '@/lib/sold-out'
 import { formatPrice, lowestPrice } from '@/lib/price'
-import type { Photo } from '@/lib/types'
+import { photoAlt, type Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
@@ -12,18 +12,18 @@ interface Props {
 
 export default function ProductCard({ photo, priority = false }: Props) {
   // The whole photograph, uncropped, on a tile that is the same shape for every print.
-  const src = urlFor(photo.image).width(1000).quality(90).auto('format').url()
+  const src = urlFor(photo.image).width(1200).url()
   const from = lowestPrice(photo.variants)
   const isSoldOut = soldOutMode() || (photo.editionSize != null && photo.editionSold >= photo.editionSize)
 
   return (
     <Link href={`/shop/${photo.slug.current}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden bg-mist">
-        <Image
+        <SanityImage
           src={src}
-          alt={photo.title}
+          alt={photoAlt(photo)}
           fill
-          quality={90}
+          quality={85}
           sizes="(max-width: 768px) 50vw, 33vw"
           className="object-contain p-[9%] transition-transform duration-500 group-hover:scale-[1.03]"
           preload={priority}
