@@ -1,3 +1,4 @@
+import type { CropRect } from './print-crop'
 import type { FrameStyle, PrintSize } from './print-options'
 
 export interface SanityImage {
@@ -38,6 +39,8 @@ export interface Photo {
   variants?: PrintVariant[]
   /** Largest size this photo may be printed at. Queries already drop larger variants. */
   maxSize?: PrintSize
+  /** The part of the photo the print file holds, when its crop has been moved off centre. */
+  printTrim?: CropRect
   mockupImages?: SanityImage[]
   imageAspectRatio?: number
   lqip?: string

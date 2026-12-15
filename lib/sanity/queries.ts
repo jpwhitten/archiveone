@@ -3,10 +3,15 @@ import { sanityClient } from './client'
 import { sellableVariants } from '@/lib/print-options'
 import type { Photo, Collection, SanityImage } from '@/lib/types'
 
+// A moved crop counts only while the print file it was cut from is still the photo's master;
+// replace the master and the photo goes back to a centred crop until the crop is re-applied.
+const appliedCrop = 'defined(printCrop.file.asset) && printCrop.source == printFile.asset._ref'
+
 const photoFields = groq`
   _id, title, slug, image, description, location,
   featured, forSale, editionSize, editionSold,
   variants, maxSize, mockupImages,
+  "printTrim": select(${appliedCrop} => printCrop.rect),
   "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
   "lqip": image.asset->metadata.lqip,
   "collections": collections[]->{ _id, title, slug }
@@ -106,7 +111,7 @@ export async function getCollectionBySlug(slug: string): Promise<Collection | nu
 export async function getPrintFileUrlByPriceId(priceId: string): Promise<string | undefined> {
   const res = await sanityClient.fetch<{ url?: string } | null>(
     groq`*[_type == "photo" && $priceId in variants[].stripePriceId][0]{
-      "url": printFile.asset->url
+      "url": select(${appliedCrop} => printCrop.file.asset->url, printFile.asset->url)
     }`,
     { priceId }
   )

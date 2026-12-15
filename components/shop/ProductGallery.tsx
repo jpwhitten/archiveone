@@ -48,7 +48,7 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
     }
   }, [choice])
 
-  const preview = { image: photo.image, size, frame, mount, aspectRatio: photo.imageAspectRatio, panelRatio }
+  const preview = { image: photo.image, size, frame, mount, aspectRatio: photo.imageAspectRatio, trim: photo.printTrim, panelRatio }
 
   return (
     <div className="mx-auto w-full max-w-lg md:sticky md:top-28 md:max-w-none">

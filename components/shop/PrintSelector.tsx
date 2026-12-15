@@ -43,7 +43,7 @@ export default function PrintSelector({ photo }: Props) {
     <div className="space-y-8">
       {/* On small screens this preview lives in the picture area at the top of the page. */}
       <div className="hidden md:block">
-        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} />
+        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={photo.printTrim} />
       </div>
 
       <div>
