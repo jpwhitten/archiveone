@@ -6,9 +6,11 @@ interface Props {
   linkPrefix?: string
 }
 
+// Two columns of whole photographs at their own proportions, on the same margins and
+// gutters as the rest of the site.
 export default function MasonryGrid({ photos, linkPrefix = '/shop' }: Props) {
   return (
-    <div className="masonry">
+    <div className="columns-2 gap-4 px-6 md:gap-8">
       {photos.map((photo, i) => (
         <PhotoCard
           key={photo._id}

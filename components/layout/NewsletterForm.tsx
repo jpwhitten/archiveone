@@ -33,7 +33,7 @@ export default function NewsletterForm() {
 
   return (
     <div className="max-w-sm">
-      <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-3">New work by email</h2>
+      <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">New work by email</h2>
 
       {state.status === 'done' ? (
         <p role="status" className="text-sm leading-relaxed text-ink/80">
@@ -84,7 +84,7 @@ export default function NewsletterForm() {
               {state.message}
             </p>
           )}
-          <p className="mt-3 text-xs text-ink/40">
+          <p className="mt-3 text-xs text-ink/60">
             Unsubscribe at any time. See our{' '}
             <Link href="/privacy" className="underline underline-offset-4 hover:opacity-50 transition-opacity">
               privacy page

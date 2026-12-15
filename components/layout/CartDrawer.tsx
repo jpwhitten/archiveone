@@ -44,15 +44,20 @@ export default function CartDrawer() {
         />
       )}
 
-      <div className={`fixed top-0 right-0 h-full w-full max-w-sm bg-paper z-50 flex flex-col shadow-2xl transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      {/* The shadow belongs to the open drawer only: left on while closed, it spills back onto
+          the right edge of every page. Closed, the drawer is also taken out of the tab order. */}
+      <div
+        inert={!isOpen}
+        className={`fixed top-0 right-0 h-full w-full max-w-sm bg-paper z-50 flex flex-col transition-transform duration-300 ${isOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}`}
+      >
         <div className="flex items-center justify-between px-6 py-5 border-b border-ink/10">
           <h2 className="text-xs font-mono tracking-widest uppercase">Cart ({items.length})</h2>
-          <button onClick={closeCart} className="text-ink/40 hover:text-ink transition-colors text-xs font-mono">✕ Close</button>
+          <button onClick={closeCart} className="text-ink/60 hover:text-ink transition-colors text-xs font-mono">✕ Close</button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6">
           {items.length === 0 ? (
-            <p className="text-sm font-mono text-ink/40 text-center py-12">Your cart is empty</p>
+            <p className="text-sm font-mono text-ink/60 text-center py-12">Your cart is empty</p>
           ) : (
             items.map(item => (
               <CartItem key={cartItemKey(item)} item={item} />
@@ -76,7 +81,7 @@ export default function CartDrawer() {
             >
               {soldOut ? 'Sold out' : 'Checkout'}
             </button>
-            <p className="text-xs font-mono text-ink/30 text-center mt-3">
+            <p className="text-xs font-mono text-ink/60 text-center mt-3">
               {soldOut ? 'Sold out — checkout is disabled.' : 'Secure checkout via Stripe'}
             </p>
           </div>

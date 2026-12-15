@@ -24,20 +24,20 @@ export default function PrintDetails({ limitedEdition = false }: Props) {
 
   return (
     <section className="mt-8 border-t border-ink/10 pt-6">
-      <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-5">
+      <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-5">
         About this print
       </h2>
       <dl className="space-y-3">
         {specs.map(spec => (
           <div key={spec.label} className="flex gap-4">
-            <dt className="w-24 shrink-0 text-xs font-mono tracking-widest uppercase text-ink/40 pt-0.5">
+            <dt className="w-24 shrink-0 text-xs font-mono tracking-widest uppercase text-ink/60 pt-0.5">
               {spec.label}
             </dt>
             <dd className="text-sm text-ink/70">{spec.value}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-5 text-xs text-ink/50 leading-relaxed">
+      <p className="mt-5 text-xs text-ink/60 leading-relaxed">
         Each print is made to order by a specialist fine-art lab and inspected before it ships.
         See{' '}
         <Link href="/delivery" className="underline underline-offset-4 hover:opacity-50 transition-opacity">

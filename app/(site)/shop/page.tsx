@@ -1,6 +1,7 @@
 import { getShopPhotos, getAllCollections } from '@/lib/sanity/queries'
 import ShopGrid from '@/components/shop/ShopGrid'
 import CollectionFilter from '@/components/shop/CollectionFilter'
+import PageHeader from '@/components/layout/PageHeader'
 import { Suspense } from 'react'
 
 export const metadata = { title: 'Shop — Archive Nº1' }
@@ -22,9 +23,7 @@ export default async function ShopPage({ searchParams }: Props) {
 
   return (
     <div>
-      <div className="px-6 pt-12 pb-2">
-        <h1 className="text-xs font-mono tracking-widest uppercase text-ink/40">Shop</h1>
-      </div>
+      <PageHeader title="Shop" meta={`${photos.length} ${photos.length === 1 ? 'print' : 'prints'}`} />
       <Suspense>
         <CollectionFilter collections={collections} />
       </Suspense>

@@ -1,30 +1,21 @@
 'use client'
 
-import { useState } from 'react'
 import FramePreview from './FramePreview'
+import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey } from '@/lib/types'
 import { mountImageLabel } from '@/lib/mount'
 import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES } from '@/lib/print-options'
-import type { Photo, PrintVariant } from '@/lib/types'
+import type { Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
 }
 
 export default function PrintSelector({ photo }: Props) {
-  const [size, setSize] = useState<PrintVariant['size']>(photo.variants?.[0]?.size ?? 'A4')
-  const [frame, setFrame] = useState<PrintVariant['frame']>('Unframed')
-  const [wantsMount, setWantsMount] = useState(false)
+  const { size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
   const { addItem, openCart, items } = useCart()
 
-  // A mount is only offered where this size + frame has a mounted variant priced; switching
-  // to a combination without one (e.g. Unframed) simply drops it.
-  const plainVariant = photo.variants?.find(v => v.size === size && v.frame === frame && !v.mount)
-  const mountedVariant = photo.variants?.find(v => v.size === size && v.frame === frame && v.mount)
-  const mount = wantsMount && !!mountedVariant
-  const variant = mount ? mountedVariant : plainVariant
-  const mountExtra = plainVariant && mountedVariant ? mountedVariant.price - plainVariant.price : 0
   const isSoldOut = photo.editionSize != null && photo.editionSold >= photo.editionSize
   const inCart = items.some(i => cartItemKey(i) === cartItemKey({ photoId: photo._id, size, frame, mount }))
 
@@ -50,10 +41,13 @@ export default function PrintSelector({ photo }: Props) {
 
   return (
     <div className="space-y-8">
-      <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} />
+      {/* On small screens this preview lives in the picture area at the top of the page. */}
+      <div className="hidden md:block">
+        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} />
+      </div>
 
       <div>
-        <p className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-3">Size</p>
+        <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Size</p>
         <div className="flex gap-2 flex-wrap">
           {availableSizes.map(s => (
             <button
@@ -70,7 +64,7 @@ export default function PrintSelector({ photo }: Props) {
       </div>
 
       <div>
-        <p className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-3">Frame</p>
+        <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Frame</p>
         <div className="flex gap-2 flex-wrap">
           {availableFrames.map(f => (
             <button
@@ -88,7 +82,7 @@ export default function PrintSelector({ photo }: Props) {
 
       {mountedVariant && (
         <div>
-          <p className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-3">Mount</p>
+          <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Mount</p>
           <div className="flex gap-2 flex-wrap">
             {[false, true].map(option => (
               <button
@@ -105,7 +99,7 @@ export default function PrintSelector({ photo }: Props) {
               </button>
             ))}
           </div>
-          <p className="text-xs font-mono text-ink/40 mt-3 leading-relaxed">
+          <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
             {mount
               ? `The frame stays ${size.includes('×') ? `${size} cm` : size}; the image shows at about ${mountImageLabel(size)} inside a white mount.`
               : 'The print fills the frame, edge to edge.'}
@@ -117,7 +111,7 @@ export default function PrintSelector({ photo }: Props) {
         {variant && (
           <p className="text-2xl font-mono">£{(variant.price / 100).toFixed(2)}</p>
         )}
-        <p className="text-xs font-mono text-ink/40 mt-1">
+        <p className="text-xs font-mono text-ink/60 mt-1">
           {photo.editionSize
             ? `Edition ${photo.editionSold + 1} of ${photo.editionSize}`
             : 'Open edition'}

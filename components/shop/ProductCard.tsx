@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { urlFor } from '@/lib/sanity/image'
 import { isSoldOut as soldOutMode } from '@/lib/sold-out'
+import { formatPrice, lowestPrice } from '@/lib/price'
 import type { Photo } from '@/lib/types'
 
 interface Props {
@@ -10,22 +11,22 @@ interface Props {
 }
 
 export default function ProductCard({ photo, priority = false }: Props) {
-  const src = urlFor(photo.image).width(1000).height(1000).fit('crop').quality(90).auto('format').url()
-  const lowestPrice = photo.variants?.reduce((min, v) => Math.min(min, v.price), Infinity) ?? 0
+  // The whole photograph, uncropped, on a tile that is the same shape for every print.
+  const src = urlFor(photo.image).width(1000).quality(90).auto('format').url()
+  const from = lowestPrice(photo.variants)
   const isSoldOut = soldOutMode() || (photo.editionSize != null && photo.editionSold >= photo.editionSize)
 
   return (
     <Link href={`/shop/${photo.slug.current}`} className="group block">
-      <div className="relative aspect-square overflow-hidden bg-mist">
+      <div className="relative aspect-[4/5] overflow-hidden bg-mist">
         <Image
           src={src}
           alt={photo.title}
           fill
-          quality={95}
-          {...(photo.lqip ? { placeholder: 'blur' as const, blurDataURL: photo.lqip } : {})}
+          quality={90}
           sizes="(max-width: 768px) 50vw, 33vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-          priority={priority}
+          className="object-contain p-[9%] transition-transform duration-500 group-hover:scale-[1.03]"
+          preload={priority}
         />
         {isSoldOut && (
           <div className="absolute inset-0 bg-paper/70 flex items-center justify-center">
@@ -33,19 +34,13 @@ export default function ProductCard({ photo, priority = false }: Props) {
           </div>
         )}
       </div>
-      <div className="mt-3 px-1">
+      <div className="mt-3">
         <p className="text-sm font-sans">{photo.title}</p>
-        <div className="flex items-center justify-between mt-1">
-          <p className="text-xs font-mono text-ink/60">
-            {photo.editionSize
-              ? `Edition of ${photo.editionSize}`
-              : 'Open edition'}
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs font-mono">
+          <p className="whitespace-nowrap text-ink/60">
+            {photo.editionSize ? `Edition of ${photo.editionSize}` : 'Open edition'}
           </p>
-          {lowestPrice > 0 && lowestPrice !== Infinity && (
-            <p className="text-xs font-mono">
-              From £{(lowestPrice / 100).toFixed(2)}
-            </p>
-          )}
+          {from != null && <p className="whitespace-nowrap">From {formatPrice(from)}</p>}
         </div>
       </div>
     </Link>

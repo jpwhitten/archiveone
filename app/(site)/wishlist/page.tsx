@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { sanityClient } from '@/lib/sanity/client'
 import { withSellableVariants } from '@/lib/sanity/queries'
 import { groq } from 'next-sanity'
+import PageHeader from '@/components/layout/PageHeader'
 import ProductCard from '@/components/shop/ProductCard'
 import type { Photo } from '@/lib/types'
 
@@ -27,14 +28,12 @@ export default function WishlistPage() {
   }, [ids])
 
   return (
-    <div className="px-6 py-12">
-      <h1 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-8">
-        Wishlist — {ids.length} saved
-      </h1>
+    <div className="pb-16">
+      <PageHeader title="Wishlist" meta={`${ids.length} saved`} />
       {photos.length === 0 ? (
-        <p className="text-sm font-mono text-ink/40">Nothing saved yet. Heart a photo to save it.</p>
+        <p className="px-6 text-sm font-mono text-ink/60">Nothing saved yet. Heart a photo to save it.</p>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-10 px-6">
           {photos.map(p => <ProductCard key={p._id} photo={p} />)}
         </div>
       )}

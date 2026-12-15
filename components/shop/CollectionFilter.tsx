@@ -13,10 +13,10 @@ export default function CollectionFilter({ collections }: Props) {
   const active = params.get('collection')
 
   return (
-    <div className="flex gap-4 flex-wrap px-6 py-6">
+    <div className="flex gap-x-5 gap-y-2 flex-wrap px-6 pb-8">
       <Link
         href="/shop"
-        className={`text-xs font-mono tracking-widest uppercase pb-0.5 ${!active ? 'border-b border-ink' : 'text-ink/40 hover:text-ink transition-colors'}`}
+        className={`text-xs font-mono tracking-widest uppercase pb-0.5 ${!active ? 'border-b border-ink' : 'text-ink/60 hover:text-ink transition-colors'}`}
       >
         All
       </Link>
@@ -24,7 +24,7 @@ export default function CollectionFilter({ collections }: Props) {
         <Link
           key={col._id}
           href={`/shop?collection=${col.slug.current}`}
-          className={`text-xs font-mono tracking-widest uppercase pb-0.5 ${active === col.slug.current ? 'border-b border-ink' : 'text-ink/40 hover:text-ink transition-colors'}`}
+          className={`text-xs font-mono tracking-widest uppercase pb-0.5 ${active === col.slug.current ? 'border-b border-ink' : 'text-ink/60 hover:text-ink transition-colors'}`}
         >
           {col.title}
         </Link>

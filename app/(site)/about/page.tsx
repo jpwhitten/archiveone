@@ -4,8 +4,8 @@ export const metadata = { title: 'About' }
 
 export default function AboutPage() {
   return (
-    <div className="max-w-xl mx-auto px-6 py-24">
-      <h1 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-12">About</h1>
+    <div className="max-w-xl mx-auto px-6 py-16 md:py-24">
+      <h1 className="mb-10 text-3xl font-sans tracking-tight md:text-4xl">About</h1>
 
       <div className="space-y-6 text-sm leading-relaxed text-ink/80">
         <p>
@@ -20,7 +20,7 @@ export default function AboutPage() {
       </div>
 
       <div className="mt-16 pt-8 border-t border-ink/10">
-        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-4">Print quality</h2>
+        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-4">Print quality</h2>
         <ul className="space-y-2 text-sm font-mono text-ink/60">
           <li>Giclée pigment ink printing</li>
           <li>Archival matte fine-art paper</li>
@@ -30,7 +30,7 @@ export default function AboutPage() {
       </div>
 
       <div className="mt-12 pt-8 border-t border-ink/10">
-        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-4">Contact</h2>
+        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-4">Contact</h2>
         <a
           href={`mailto:${CONTACT_EMAIL}`}
           className="text-sm font-mono hover:opacity-50 transition-opacity"
