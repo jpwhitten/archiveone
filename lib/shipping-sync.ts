@@ -1,6 +1,7 @@
 import { shipmentLineIndexes, type ProdigiOrder } from '@/lib/fulfillment/prodigi-tracking'
 import { buildShippingEmail, type Parcel } from '@/lib/shipping-email'
 import { orderRefFor } from '@/lib/order-ref'
+import { orderStatusUrl } from '@/lib/order-status'
 import { variantLabel } from '@/lib/types'
 import type { OrderItem } from '@/lib/sanity/orders'
 
@@ -21,6 +22,8 @@ export interface StoredShipment {
   trackingNumber?: string
   trackingUrl?: string
   dispatchedAt?: string
+  /** What is in the parcel, e.g. "Inca Terns — A3 · Black". Shown on the customer's order page. */
+  contents?: string[]
   customerNotified: boolean
 }
 
@@ -87,6 +90,11 @@ export async function syncShipping(sessionId: string, deps: SyncDeps): Promise<S
 
   // Without an address or a sender the tracking is still recorded, marked as not sent.
   const willEmail = fresh.length > 0 && Boolean(order.customerEmail) && deps.emailConfigured()
+  const contentsOf = (s: (typeof fresh)[number]) =>
+    shipmentLineIndexes(prodigi, s)
+      .map(i => order.items?.[i])
+      .filter((item): item is OrderItem => Boolean(item))
+      .map(item => `${item.photoTitle} — ${variantLabel(item)}${item.qty > 1 ? ` × ${item.qty}` : ''}`)
   const entries: StoredShipment[] = fresh.map(s => ({
     _key: s.id,
     carrier: s.carrier?.name,
@@ -94,6 +102,7 @@ export async function syncShipping(sessionId: string, deps: SyncDeps): Promise<S
     trackingNumber: s.tracking?.number,
     trackingUrl: s.tracking?.url,
     dispatchedAt: s.dispatchDate,
+    contents: contentsOf(s),
     customerNotified: willEmail,
   }))
 
@@ -105,10 +114,7 @@ export async function syncShipping(sessionId: string, deps: SyncDeps): Promise<S
     service: s.carrier?.service,
     trackingNumber: s.tracking?.number,
     trackingUrl: s.tracking?.url,
-    contents: shipmentLineIndexes(prodigi, s)
-      .map(i => order.items?.[i])
-      .filter((item): item is OrderItem => Boolean(item))
-      .map(item => `${item.photoTitle} — ${variantLabel(item)}${item.qty > 1 ? ` × ${item.qty}` : ''}`),
+    contents: contentsOf(s),
   }))
   const { subject, html } = buildShippingEmail({
     customerName: order.customerName ?? '',
@@ -116,6 +122,7 @@ export async function syncShipping(sessionId: string, deps: SyncDeps): Promise<S
     parcels,
     moreToCome: !allShipped && prodigi.status?.stage !== 'Complete',
     test: deps.sandbox(),
+    statusUrl: orderStatusUrl(order.sessionId),
   })
 
   try {

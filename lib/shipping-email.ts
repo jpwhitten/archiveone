@@ -1,3 +1,7 @@
+import { safeTrackingUrl } from '@/lib/tracking-url'
+
+export { safeTrackingUrl }
+
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -18,17 +22,8 @@ export interface ShippingEmailInput {
   moreToCome: boolean
   /** Sandbox orders carry made-up tracking numbers; say so. */
   test?: boolean
-}
-
-/** Only http(s) links go into the email, whatever the carrier data says. */
-export function safeTrackingUrl(url?: string): string | undefined {
-  if (!url) return undefined
-  try {
-    const u = new URL(url)
-    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : undefined
-  } catch {
-    return undefined
-  }
+  /** The customer's order page on the site, when the site's address is known. */
+  statusUrl?: string
 }
 
 const LABEL = 'font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a'
@@ -62,6 +57,7 @@ function parcelHtml(parcel: Parcel, index: number, count: number): string {
 
 export function buildShippingEmail(input: ShippingEmailInput): { subject: string; html: string } {
   const { parcels, orderRef, moreToCome, test } = input
+  const statusUrl = safeTrackingUrl(input.statusUrl)
   const firstName = input.customerName.split(' ')[0] || 'there'
   const several = parcels.length > 1
   const headline = moreToCome ? 'Part of your order is on its way' : 'Your order is on its way'
@@ -92,7 +88,7 @@ export function buildShippingEmail(input: ShippingEmailInput): { subject: string
 
     <tr><td style="padding:28px 32px 36px">
       <div style="font:13px -apple-system,Segoe UI,sans-serif;line-height:1.6;color:#666;text-align:center">
-        Tracking can take a day or so to show its first update.
+        Tracking can take a day or so to show its first update.${statusUrl ? `<br><a href="${escapeHtml(statusUrl)}" style="color:#0a0a0a">View your order</a>` : ''}
       </div>
     </td></tr>
   </table>

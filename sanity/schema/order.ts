@@ -43,6 +43,7 @@ export const order = defineType({
           defineField({ name: 'trackingNumber', type: 'string' }),
           defineField({ name: 'trackingUrl', type: 'url' }),
           defineField({ name: 'dispatchedAt', type: 'datetime' }),
+          defineField({ name: 'contents', description: 'What is in the parcel.', type: 'array', of: [defineArrayMember({ type: 'string' })] }),
           defineField({ name: 'customerNotified', title: 'Tracking email sent', type: 'boolean' }),
         ],
         preview: {

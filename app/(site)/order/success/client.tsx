@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useCart } from '@/components/cart/CartContext'
+import { isSessionId, orderStatusPath } from '@/lib/order-status'
 
 export default function OrderSuccessClient() {
   const params = useSearchParams()
@@ -33,12 +34,22 @@ export default function OrderSuccessClient() {
             Order ref: {sessionId.slice(-8).toUpperCase()}
           </p>
         )}
-        <Link
-          href="/shop"
-          className="inline-block text-xs font-mono tracking-widest uppercase border border-ink px-8 py-3 hover:bg-ink hover:text-paper transition-colors"
-        >
-          Continue Browsing
-        </Link>
+        <div className="flex flex-col items-center gap-5">
+          {sessionId && isSessionId(sessionId) && (
+            <Link
+              href={orderStatusPath(sessionId)}
+              className="inline-block text-xs font-mono tracking-widest uppercase border border-ink px-8 py-3 hover:bg-ink hover:text-paper transition-colors"
+            >
+              View your order
+            </Link>
+          )}
+          <Link
+            href="/shop"
+            className="text-xs font-mono tracking-widest uppercase underline underline-offset-4 hover:opacity-50 transition-opacity"
+          >
+            Continue browsing
+          </Link>
+        </div>
       </div>
     </div>
   )

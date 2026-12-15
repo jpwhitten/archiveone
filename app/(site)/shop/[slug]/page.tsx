@@ -11,6 +11,7 @@ import { PrintChoiceProvider } from '@/components/shop/PrintChoice'
 import { isSoldOut } from '@/lib/sold-out'
 import { pageMetadata } from '@/lib/seo'
 import { formatPrice, lowestPrice } from '@/lib/price'
+import { storyExcerpt, storyParagraphs } from '@/lib/story'
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: Props) {
   return pageMetadata({
     title: photo.title,
     description:
-      photo.description ||
+      storyExcerpt(photo.description) ||
       (from != null
         ? `${photo.title}${where}. A fine-art print from ${formatPrice(from)}, unframed or framed, made to order.`
         : `${photo.title}${where}. A photograph from Archive Nº1.`),
@@ -57,13 +58,27 @@ export default async function PrintPage({ params }: Props) {
     photo.collections?.map(c => c.slug.current) ?? []
   )
 
+  const story = storyParagraphs(photo.description)
+  const storySection = story.length > 0 && (
+    <section className="mt-8 border-t border-ink/10 pt-6">
+      <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-5">
+        About this photograph
+      </h2>
+      <div className="space-y-4 text-sm leading-relaxed text-ink/80">
+        {story.map((paragraph, i) => (
+          <p key={i}>{paragraph}</p>
+        ))}
+      </div>
+    </section>
+  )
+
   const from = lowestPrice(photo.variants)
   const productJsonLd = isForSale && from != null ? {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: photo.title,
     image: urlFor(photo.image).width(1200).url(),
-    description: photo.description || `Fine-art print — ${photo.title}`,
+    description: story.join(' ') || `Fine-art print — ${photo.title}`,
     brand: { '@type': 'Brand', name: 'Archive Nº1' },
     offers: {
       '@type': 'AggregateOffer',
@@ -121,14 +136,12 @@ export default async function PrintPage({ params }: Props) {
           {photo.location && (
             <p className="text-sm font-mono text-ink/60">{photo.location}</p>
           )}
-          {photo.description && (
-            <p className="mt-4 text-sm text-ink/70 leading-relaxed">{photo.description}</p>
-          )}
         </div>
 
         {isForSale ? (
           <>
             <PrintSelector photo={photo} />
+            {storySection}
             <PrintDetails limitedEdition={photo.editionSize != null} />
             <details className="mt-8 border-t border-ink/10 pt-6 group">
               <summary className="text-xs font-mono tracking-widest uppercase text-ink/60 cursor-pointer select-none hover:text-ink transition-colors">
@@ -140,9 +153,12 @@ export default async function PrintPage({ params }: Props) {
             </details>
           </>
         ) : (
-          <p className="text-sm font-mono text-ink/60 border-t border-ink/10 pt-6">
-            {soldOut ? 'Sold out.' : 'Not currently available as a print.'}
-          </p>
+          <>
+            <p className="text-sm font-mono text-ink/60 border-t border-ink/10 pt-6">
+              {soldOut ? 'Sold out.' : 'Not currently available as a print.'}
+            </p>
+            {storySection}
+          </>
         )}
       </div>
     </div>

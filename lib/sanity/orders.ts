@@ -1,5 +1,6 @@
 import { groq } from 'next-sanity'
 import { sanityWriteClient } from './client'
+import type { StatusOrder } from '@/lib/order-status'
 
 export interface OrderItem {
   photoTitle: string
@@ -40,4 +41,19 @@ export async function upsertOrder(record: OrderRecord): Promise<void> {
     createdAt: new Date().toISOString(),
     ...record,
   })
+}
+
+/**
+ * What the customer's order page shows. The query leaves the name, email and address
+ * behind, so they cannot reach the page however it is written.
+ */
+export async function getOrderForStatus(sessionId: string): Promise<StatusOrder | null> {
+  return sanityWriteClient.fetch<StatusOrder | null>(
+    groq`*[_type == "order" && _id == $id][0]{
+      sessionId, createdAt, status,
+      items[]{ photoTitle, size, frame, mount, qty },
+      shipments[]{ _key, carrier, service, trackingNumber, trackingUrl, dispatchedAt, contents }
+    }`,
+    { id: `order.${sessionId}` }
+  )
 }

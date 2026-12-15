@@ -87,10 +87,28 @@ describe('syncShipping', () => {
     expect(h.claims).toEqual([{
       status: 'shipped',
       shipments: [
-        expect.objectContaining({ _key: 'shp_1', carrier: 'EVRi', trackingNumber: 'PH111GB', customerNotified: true }),
-        expect.objectContaining({ _key: 'shp_2', carrier: 'DPD Local', trackingNumber: 'PH222GB', customerNotified: true }),
+        expect.objectContaining({ _key: 'shp_1', carrier: 'EVRi', trackingNumber: 'PH111GB', contents: ['Inca Terns — A4 · Unframed'], customerNotified: true }),
+        expect.objectContaining({ _key: 'shp_2', carrier: 'DPD Local', trackingNumber: 'PH222GB', contents: ['Salt Flats — A3 · Black · Mount × 2'], customerNotified: true }),
       ],
     }])
+  })
+
+  it('links the email to the order page when the site address is known', async () => {
+    const saved = process.env.NEXT_PUBLIC_SITE_URL
+    try {
+      delete process.env.NEXT_PUBLIC_SITE_URL
+      const without = harness(stored(), prodigiOrder())
+      await syncShipping('cs_test_abcdefgh12345678', without.deps)
+      expect(without.sent[0].html).not.toContain('View your order')
+
+      process.env.NEXT_PUBLIC_SITE_URL = 'https://www.archiveone.studio'
+      const linked = harness(stored(), prodigiOrder())
+      await syncShipping('cs_test_abcdefgh12345678', linked.deps)
+      expect(linked.sent[0].html).toContain('href="https://www.archiveone.studio/order/cs_test_abcdefgh12345678"')
+    } finally {
+      if (saved === undefined) delete process.env.NEXT_PUBLIC_SITE_URL
+      else process.env.NEXT_PUBLIC_SITE_URL = saved
+    }
   })
 
   it('does nothing the second time round', async () => {
