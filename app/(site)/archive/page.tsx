@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { getArchiveCollections } from '@/lib/sanity/queries'
 import { urlFor } from '@/lib/sanity/image'
+import PageHeader from '@/components/layout/PageHeader'
 
 export const metadata = { title: 'The Archive — Archive Nº1' }
 
@@ -11,15 +12,16 @@ export default async function ArchivePage() {
   const collections = (await getArchiveCollections()).filter(c => c.count > 0)
 
   return (
-    <div className="px-6 py-12">
-      <h1 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-12">
-        The Archive — {collections.length} {collections.length === 1 ? 'collection' : 'collections'}
-      </h1>
+    <div className="pb-16">
+      <PageHeader
+        title="The Archive"
+        meta={`${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`}
+      />
 
       {collections.length === 0 ? (
-        <p className="text-sm font-mono text-ink/40">No collections yet.</p>
+        <p className="px-6 text-sm font-mono text-ink/60">No collections yet.</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-14 px-6">
           {collections.map((c, i) => (
             <Link key={c._id} href={`/archive/${c.slug.current}`} className="group block">
               <div className="relative aspect-[4/3] overflow-hidden bg-mist">
@@ -36,7 +38,7 @@ export default async function ArchivePage() {
               </div>
               <div className="mt-4 flex items-baseline justify-between gap-4">
                 <h2 className="text-xl font-sans">{c.title}</h2>
-                <span className="text-xs font-mono text-ink/40 whitespace-nowrap">
+                <span className="text-xs font-mono text-ink/60 whitespace-nowrap">
                   {c.count} {c.count === 1 ? 'work' : 'works'}
                 </span>
               </div>

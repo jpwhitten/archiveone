@@ -12,14 +12,20 @@ interface Props {
   frame: PrintVariant['frame']
   mount?: boolean
   aspectRatio?: number
+  /** Show one view and hide the switch, for when the page provides its own. */
+  view?: View
+  /** Width / height of the panel. */
+  panelRatio?: number
 }
+
+type View = 'close' | 'room'
 
 // Everything in the preview is drawn in real centimetres. Each scene sets --cm (how wide
 // one centimetre is on screen), so the same frame drawing serves a close-up and a room
 // drawn to scale, and the frame, mount and shadows keep their true proportions at any size.
 const cm = (n: number) => `calc(${n} * var(--cm))`
 
-const PANEL_RATIO = 8 / 7 // width / height of the preview panel
+const PANEL_RATIO = 8 / 7 // width / height of the preview panel, unless the page asks for another
 const FACE_CM = 2 // width of the frame moulding, seen from the front
 const REBATE_CM = 0.5 // how much of each paper edge sits hidden behind the moulding
 
@@ -198,12 +204,13 @@ const WALL_LIGHT = 'radial-gradient(120% 90% at 18% 8%, rgba(255,255,255,0.55) 0
 
 // Room scene, in centimetres.
 const ROOM_W = 270
+const NARROW_ROOM_W = 230 // a taller panel shows a narrower stretch of wall, so the ceiling stays in reach
 const FLOOR_CM = 30 // depth of floor visible at the bottom
 const SOFA_W = 200
 const HANG_CENTRE_CM = 145 // centre of the picture above the floor
 
-function Sofa() {
-  const left = (ROOM_W - SOFA_W) / 2
+function Sofa({ roomW }: { roomW: number }) {
+  const left = (roomW - SOFA_W) / 2
   const base = FLOOR_CM - 5 // feet stand a little way onto the floor
   const body = '#cdc6bb'
   const part = (style: React.CSSProperties) => <div className="absolute" style={style} />
@@ -235,15 +242,17 @@ function Sofa() {
   )
 }
 
-export default function FramePreview({ image, size, frame, mount = false, aspectRatio }: Props) {
-  const [view, setView] = useState<'close' | 'room'>('close')
+export default function FramePreview({ image, size, frame, mount = false, aspectRatio, view: fixedView, panelRatio = PANEL_RATIO }: Props) {
+  const [chosenView, setView] = useState<View>('close')
+  const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
   const g = geometry(size, frame, mount, aspectRatio)
 
   // Close-up: the scene is sized around the picture, so every size fills the panel.
-  const closeH = Math.max(g.outerH / 0.64, g.outerW / 0.7 / PANEL_RATIO)
-  const closeW = closeH * PANEL_RATIO
+  const closeH = Math.max(g.outerH / 0.64, g.outerW / 0.7 / panelRatio)
+  const closeW = closeH * panelRatio
   const room = view === 'room'
+  const roomW = panelRatio < 1 ? NARROW_ROOM_W : ROOM_W
 
   const caption = room
     ? `To scale · the sofa is ${SOFA_W / 100} m wide`
@@ -252,19 +261,19 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
   return (
     <div
       className="relative w-full overflow-hidden"
-      style={{ aspectRatio: `${PANEL_RATIO}`, containerType: 'inline-size', background: WALL }}
+      style={{ aspectRatio: `${panelRatio}`, containerType: 'inline-size', background: WALL }}
     >
       <div className="absolute inset-0" style={{ background: WALL_LIGHT }} />
 
       {room ? (
-        <div className="absolute inset-0" style={{ ['--cm' as string]: `calc(100cqw / ${ROOM_W})` }}>
+        <div className="absolute inset-0" style={{ ['--cm' as string]: `calc(100cqw / ${roomW})` }}>
           {/* Floor and skirting board */}
           <div className="absolute inset-x-0 bottom-0" style={{ height: cm(FLOOR_CM), background: 'linear-gradient(180deg, #d9d0c3, #e2dbd0)' }} />
           <div
             className="absolute inset-x-0"
             style={{ bottom: cm(FLOOR_CM), height: cm(9), background: 'linear-gradient(180deg, #faf9f6, #f0eee9)', boxShadow: '0 -1px 0 rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.10)' }}
           />
-          <Sofa />
+          <Sofa roomW={roomW} />
           <div
             className="absolute left-1/2"
             style={{ bottom: cm(FLOOR_CM + HANG_CENTRE_CM - g.outerH / 2), transform: 'translateX(-50%)' }}
@@ -281,23 +290,25 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
         </div>
       )}
 
-      <div className="absolute top-3 right-4 flex gap-4 text-[10px] font-mono tracking-widest uppercase">
-        {([['close', 'Close-up'], ['room', 'In a room']] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setView(key)}
-            aria-pressed={view === key}
-            className={`pb-0.5 border-b transition-colors ${
-              view === key ? 'border-ink text-ink' : 'border-transparent text-ink/40 hover:text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!fixedView && (
+        <div className="absolute top-3 right-4 flex gap-4 text-[10px] font-mono tracking-widest uppercase">
+          {([['close', 'Close-up'], ['room', 'In a room']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setView(key)}
+              aria-pressed={view === key}
+              className={`pb-0.5 border-b transition-colors ${
+                view === key ? 'border-ink text-ink' : 'border-transparent text-ink/60 hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <p className="absolute inset-x-0 bottom-3 px-4 text-center text-[11px] font-mono tracking-widest uppercase text-ink/45">
+      <p className="absolute inset-x-0 bottom-3 px-4 text-center text-[11px] font-mono tracking-widest uppercase text-ink/60">
         {caption}
       </p>
     </div>

@@ -11,9 +11,9 @@ export default function NotFound() {
           <div className="absolute inset-0 border border-ink" />
           <div className="absolute inset-2 border border-ink" />
         </div>
-        <p className="text-xs font-mono tracking-widest uppercase text-ink/40">Error 404</p>
+        <p className="text-xs font-mono tracking-widest uppercase text-ink/60">Error 404</p>
         <h1 className="text-2xl font-sans mt-4 mb-3">This page is out of frame</h1>
-        <p className="text-sm font-mono text-ink/50 leading-relaxed mb-10">
+        <p className="text-sm font-mono text-ink/60 leading-relaxed mb-10">
           The page you're looking for doesn't exist or has moved.
         </p>
         <div className="flex items-center justify-center gap-4">

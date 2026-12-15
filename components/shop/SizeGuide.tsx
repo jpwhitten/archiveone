@@ -45,7 +45,7 @@ export default function SizeGuide({ square = false, available }: Props) {
         {/* Human silhouette for scale */}
         <div className="flex flex-col items-center justify-end h-full">
           <div className="w-6 bg-ink/15 rounded-t-full" style={{ height: humanH }} aria-hidden />
-          <span className="mt-2 text-[10px] font-mono text-ink/40">1.7m</span>
+          <span className="mt-2 text-[10px] font-mono text-ink/60">1.7m</span>
         </div>
 
         {/* Nested print sizes */}

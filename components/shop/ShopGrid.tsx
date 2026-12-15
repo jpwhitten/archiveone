@@ -5,7 +5,7 @@ export default function ShopGrid({ photos }: { photos: Photo[] }) {
   if (photos.length === 0) {
     return (
       <div className="px-6 py-24 text-center">
-        <p className="text-sm font-mono text-ink/40">No prints available</p>
+        <p className="text-sm font-mono text-ink/60">No prints available</p>
       </div>
     )
   }

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getCollectionBySlug, getPhotosByCollection, getAllCollections } from '@/lib/sanity/queries'
+import PageHeader from '@/components/layout/PageHeader'
 import MasonryGrid from '@/components/archive/MasonryGrid'
 
 interface Props {
@@ -29,15 +30,12 @@ export default async function CollectionPage({ params }: Props) {
   if (!col) notFound()
 
   return (
-    <div>
-      <div className="px-6 py-12">
-        <h1 className="text-xs font-mono tracking-widest uppercase text-ink/40">
-          {col.title} — {photos.length} works
-        </h1>
+    <div className="pb-8">
+      <PageHeader title={col.title} meta={`${photos.length} ${photos.length === 1 ? 'work' : 'works'}`}>
         {col.description && (
-          <p className="mt-2 text-sm text-ink/60 max-w-md">{col.description}</p>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/70">{col.description}</p>
         )}
-      </div>
+      </PageHeader>
       <MasonryGrid photos={photos} />
     </div>
   )

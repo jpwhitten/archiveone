@@ -28,7 +28,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <p className="mt-10 text-xs font-mono tracking-widest uppercase text-ink/40">
+      <p className="mt-10 text-xs font-mono tracking-widest uppercase text-ink/60">
         © {new Date().getFullYear()} Archive Nº1 · All photographs are protected by copyright
       </p>
     </footer>

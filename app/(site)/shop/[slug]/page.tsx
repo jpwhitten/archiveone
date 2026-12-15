@@ -6,8 +6,8 @@ import PrintSelector from '@/components/shop/PrintSelector'
 import PrintDetails from '@/components/shop/PrintDetails'
 import SizeGuide from '@/components/shop/SizeGuide'
 import ProductCard from '@/components/shop/ProductCard'
-import ZoomableImage from '@/components/shop/ZoomableImage'
-import WishlistButton from '@/components/wishlist/WishlistButton'
+import ProductGallery from '@/components/shop/ProductGallery'
+import { PrintChoiceProvider } from '@/components/shop/PrintChoice'
 import { isSoldOut } from '@/lib/sold-out'
 
 interface Props {
@@ -74,20 +74,17 @@ export default async function PrintPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
         />
       )}
-    <div className="grid grid-cols-1 lg:grid-cols-2 min-h-screen">
-      <div className="relative bg-mist">
-        <div className="sticky top-20 p-6 lg:p-12">
-          <div className="relative w-full">
-            <ZoomableImage
-              src={mainSrc}
-              fullSrc={urlFor(photo.image).width(2400).quality(92).url()}
-              alt={photo.title}
-              blurDataURL={photo.lqip}
-            />
-            <div className="absolute top-4 right-4">
-              <WishlistButton photoId={photo._id} photoSlug={photo.slug.current} />
-            </div>
-          </div>
+    <PrintChoiceProvider photo={photo}>
+    <div className="grid grid-cols-1 md:grid-cols-2 md:min-h-[calc(100svh-7rem)]">
+      <div className="flex flex-col bg-mist">
+        {/* Its own box, so the pinned photo stops above any room photographs below it */}
+        <div className="md:flex-1">
+          <ProductGallery
+            photo={photo}
+            src={mainSrc}
+            fullSrc={urlFor(photo.image).width(2400).quality(92).url()}
+            forSale={isForSale}
+          />
         </div>
 
         {photo.mockupImages && photo.mockupImages.length > 0 && (
@@ -110,11 +107,11 @@ export default async function PrintPage({ params }: Props) {
         )}
       </div>
 
-      <div className="px-8 py-12 lg:px-12">
+      <div className="px-6 py-10 md:px-8 md:py-12 lg:px-12">
         <div className="mb-8">
           <h1 className="text-2xl font-sans mb-1">{photo.title}</h1>
           {photo.location && (
-            <p className="text-sm font-mono text-ink/40">{photo.location}</p>
+            <p className="text-sm font-mono text-ink/60">{photo.location}</p>
           )}
           {photo.description && (
             <p className="mt-4 text-sm text-ink/70 leading-relaxed">{photo.description}</p>
@@ -126,7 +123,7 @@ export default async function PrintPage({ params }: Props) {
             <PrintSelector photo={photo} />
             <PrintDetails limitedEdition={photo.editionSize != null} />
             <details className="mt-8 border-t border-ink/10 pt-6 group">
-              <summary className="text-xs font-mono tracking-widest uppercase text-ink/40 cursor-pointer select-none hover:text-ink transition-colors">
+              <summary className="text-xs font-mono tracking-widest uppercase text-ink/60 cursor-pointer select-none hover:text-ink transition-colors">
                 Size guide
               </summary>
               <div className="mt-5">
@@ -135,16 +132,17 @@ export default async function PrintPage({ params }: Props) {
             </details>
           </>
         ) : (
-          <p className="text-sm font-mono text-ink/40 border-t border-ink/10 pt-6">
+          <p className="text-sm font-mono text-ink/60 border-t border-ink/10 pt-6">
             {soldOut ? 'Sold out.' : 'Not currently available as a print.'}
           </p>
         )}
       </div>
     </div>
+    </PrintChoiceProvider>
 
     {related.length > 0 && (
       <section className="px-6 md:px-12 py-16 border-t border-ink/10">
-        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/40 mb-8">
+        <h2 className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-8">
           More from this series
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">

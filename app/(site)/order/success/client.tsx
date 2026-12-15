@@ -25,11 +25,11 @@ export default function OrderSuccessClient() {
         <p className="text-sm font-mono text-ink/60 leading-relaxed mb-2">
           Your order has been received. You&apos;ll get a confirmation email shortly.
         </p>
-        <p className="text-sm font-mono text-ink/40 mb-8">
+        <p className="text-sm font-mono text-ink/60 mb-8">
           Each print is fulfilled individually — expect a shipping notification within 3–5 business days.
         </p>
         {sessionId && (
-          <p className="text-xs font-mono text-ink/20 mb-8">
+          <p className="text-xs font-mono text-ink/60 mb-8">
             Order ref: {sessionId.slice(-8).toUpperCase()}
           </p>
         )}
