@@ -273,6 +273,8 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
       style={{
         width: cm(g.outerW),
         height: cm(g.outerH),
+        // Under the moulding, so the mitre seams show wood rather than the wall.
+        background: MOULDING[colour].side[1],
         boxShadow: [
           `${away(DEPTH_CM * 0.55, 1.0)} ${cm(DEPTH_CM * 1.5)} ${cm(-0.6)} rgba(40,30,15,0.40)`,
           `${away(0.15, 0.25)} ${cm(0.45)} ${cm(-0.05)} rgba(0,0,0,0.30)`,
@@ -280,14 +282,13 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         ].join(', '),
       }}
     >
-      {SIDES.map(side => (
-        <div key={side} style={mouldingStyle(colour, side, light)} />
-      ))}
-
       {/* What shows through the frame: the mount, or the print itself */}
       <div
         className="absolute flex items-center justify-center overflow-hidden"
-        style={{ inset: cm(FACE_CM), background: g.mounted ? `${GRAIN}, #fbfaf6` : '#fbfaf6' }}
+        // This runs a pixel under the moulding, which is drawn on top: two edges meeting between
+        // pixels would otherwise let the wall show through as a pale hairline. Like the rebate
+        // of a real frame, the moulding covers the very edge of what is inside.
+        style={{ inset: `calc(${cm(FACE_CM)} - 1px)`, background: g.mounted ? `${GRAIN}, #fbfaf6` : '#24211d' }}
       >
         {g.mounted ? (
           <div className="relative" style={{ width: cm(g.windowW + 2 * BEVEL_CM), height: cm(g.windowH + 2 * BEVEL_CM) }}>
@@ -315,6 +316,9 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
           }}
         />
       </div>
+      {SIDES.map(side => (
+        <div key={side} style={mouldingStyle(colour, side, light)} />
+      ))}
       {roomLight}
     </div>
   )
