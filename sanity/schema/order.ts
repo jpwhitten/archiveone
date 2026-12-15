@@ -30,7 +30,12 @@ export const order = defineType({
     defineField({ name: 'fulfilment', type: 'string', options: { list: ['artelo', 'prodigi', 'manual'] } }),
     defineField({ name: 'arteloOrderId', type: 'string' }),
     defineField({ name: 'prodigiOrderId', type: 'string' }),
-    defineField({ name: 'status', type: 'string', options: { list: ['submitted', 'manual', 'failed', 'shipped', 'cancelled'] } }),
+    defineField({ name: 'status', type: 'string', options: { list: ['processing', 'submitted', 'manual', 'failed', 'shipped', 'cancelled'] } }),
+    // Progress of the Stripe webhook, so a repeated delivery never repeats a step.
+    defineField({ name: 'claimedAt', type: 'datetime', hidden: true }),
+    defineField({ name: 'editionsCounted', type: 'boolean', hidden: true }),
+    defineField({ name: 'customerEmailed', type: 'boolean', hidden: true }),
+    defineField({ name: 'dispatched', type: 'boolean', hidden: true }),
     defineField({
       name: 'shipments',
       description: 'Filled in automatically when Prodigi ships a parcel.',
