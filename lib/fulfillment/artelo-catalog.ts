@@ -32,12 +32,16 @@ export interface ArteloItemSpec {
   size: string
   frameColor: string
   paperType: string
+  /** A mat around the print. Not offered yet: see arteloSpecFor. */
+  includeMats: boolean
 }
 
 /**
  * The Artelo enum spec for a given size+frame, or null if either is unmapped
  * (an unmapped variant falls back to the manual email flow).
- * Mounted frames are not mapped: Artelo's mount option has not been checked.
+ * Mounted frames are not mapped yet. Artelo's mats show a smaller standard print size
+ * (an A3 frame shows an A4 picture), not the even border Prodigi cuts, so the same mounted
+ * size would show a noticeably different picture in the US. They come with sizes that match.
  */
 export function arteloSpecFor(
   size: PrintVariant['size'],
@@ -53,5 +57,6 @@ export function arteloSpecFor(
     size: sizeCode,
     frameColor,
     paperType: ARTELO_PAPER,
+    includeMats: false,
   }
 }
