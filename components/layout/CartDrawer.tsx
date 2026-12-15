@@ -6,6 +6,7 @@ import CartItem from '@/components/cart/CartItem'
 import { useDialog } from '@/components/ui/useDialog'
 import { isSoldOut } from '@/lib/sold-out'
 import { formatPrice } from '@/lib/price'
+import LocalPrice from '@/components/shop/LocalPrice'
 import { cartItemKey } from '@/lib/types'
 
 export default function CartDrawer() {
@@ -92,7 +93,10 @@ export default function CartDrawer() {
           <div className="px-6 py-6 border-t border-ink/10">
             <div className="flex justify-between mb-4">
               <span className="text-sm font-mono">Total</span>
-              <span className="text-sm font-mono">{formatPrice(total)}</span>
+              <span className="text-right text-sm font-mono">
+                {formatPrice(total)}
+                <LocalPrice pence={total} explain className="block text-[11px] text-ink" />
+              </span>
             </div>
             {checkoutError && (
               <p role="alert" className="mb-4 text-xs leading-relaxed text-red-700">{checkoutError}</p>
