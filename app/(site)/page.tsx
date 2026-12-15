@@ -1,8 +1,13 @@
 import Link from 'next/link'
 import { getFeaturedPhotos } from '@/lib/sanity/queries'
+import { pageMetadata, SITE_DESCRIPTION } from '@/lib/seo'
 import MasonryGrid from '@/components/archive/MasonryGrid'
 
 export const revalidate = 60
+
+export function generateMetadata() {
+  return pageMetadata({ description: SITE_DESCRIPTION, path: '/' })
+}
 
 export default async function HomePage() {
   const photos = await getFeaturedPhotos()

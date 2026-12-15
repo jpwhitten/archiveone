@@ -1,6 +1,9 @@
 import { CONTACT_EMAIL } from '@/lib/site'
 
-export const metadata = { title: 'About' }
+export const metadata = {
+  title: 'About',
+  description: 'What Archive Nº1 is, how its fine-art prints are made, and how to get in touch.',
+}
 
 export default function AboutPage() {
   return (

@@ -2,9 +2,16 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { getArchiveCollections } from '@/lib/sanity/queries'
 import { urlFor } from '@/lib/sanity/image'
+import { pageMetadata } from '@/lib/seo'
 import PageHeader from '@/components/layout/PageHeader'
 
-export const metadata = { title: 'The Archive — Archive Nº1' }
+export function generateMetadata() {
+  return pageMetadata({
+    title: 'The Archive',
+    description: 'Every photograph in Archive Nº1, arranged by collection and available as fine-art prints.',
+    path: '/archive',
+  })
+}
 
 export const revalidate = 60
 
