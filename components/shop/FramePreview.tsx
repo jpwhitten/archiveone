@@ -8,6 +8,7 @@ import { visibleRect, type CropRect } from '@/lib/print-crop'
 import { ROOMS, hangPosition, type LightFrom, type Room } from './rooms'
 import { useDeliveryRegion } from './useDeliveryRegion'
 import type { DeliveryRegion } from '@/lib/delivery-region'
+import { frameColour, frameKind, type FrameColour, type FrameKind } from '@/lib/print-options'
 import type { SanityImage, PrintVariant } from '@/lib/types'
 
 interface Props {
@@ -41,13 +42,24 @@ interface Profile {
   rebateDepth: number
   depth: number
 }
-const PROFILE: Record<DeliveryRegion, Profile> = {
-  // Prodigi's classic frame, from its product page: 20 mm face, 5 mm rebate, 17 mm deep inside,
-  // 22 mm off the wall.
-  world: { face: 2, rebate: 0.5, rebateDepth: 1.7, depth: 2.2 },
-  // Artelo's standard oak frame, from its framing page: a 14 × 16 mm profile. Its rebate is not
-  // published; it is taken to match Prodigi's.
-  na: { face: 1.4, rebate: 0.5, rebateDepth: 1.1, depth: 1.6 },
+type FramedKind = Exclude<FrameKind, 'unframed'>
+const PROFILE: Record<DeliveryRegion, Record<FramedKind, Profile>> = {
+  world: {
+    // Prodigi's classic frame, from its product page: 20 mm face, 5 mm rebate, 17 mm deep
+    // inside, 22 mm off the wall.
+    classic: { face: 2, rebate: 0.5, rebateDepth: 1.7, depth: 2.2 },
+    // Prodigi's box frame: the same face, an 8 mm rebate, 30 mm deep inside, 33 mm off the wall.
+    gallery: { face: 2, rebate: 0.8, rebateDepth: 3.0, depth: 3.3 },
+    // Not made outside North America; drawn as Artelo's if ever asked for.
+    metal: { face: 1.1, rebate: 0.5, rebateDepth: 1.1, depth: 1.6 },
+  },
+  na: {
+    // Artelo's frames, from its framing page: standard oak 14 × 16 mm, premium oak 18 × 26 mm,
+    // standard metal 11 × 16 mm. Rebates are not published; they are taken to match Prodigi's.
+    classic: { face: 1.4, rebate: 0.5, rebateDepth: 1.1, depth: 1.6 },
+    gallery: { face: 1.8, rebate: 0.5, rebateDepth: 2.1, depth: 2.6 },
+    metal: { face: 1.1, rebate: 0.5, rebateDepth: 1.1, depth: 1.6 },
+  },
 }
 // Mounts are 2.4 mm board, cut with a 45° bevel.
 const BEVEL_CM = 0.24
@@ -68,7 +80,7 @@ const SIZE_LABEL: Record<PrintVariant['size'], string> = {
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
-type FrameColour = Exclude<PrintVariant['frame'], 'Unframed'>
+type WoodColour = 'Black' | 'White' | 'Natural'
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left']
 
 /** Direction the light travels across the picture: x to the right, y downwards. */
@@ -84,7 +96,8 @@ const LIGHT: Record<LightFrom, Light> = {
 
 // The moulding is four mitred lengths. Each pair is [outer edge, inner edge], for a length
 // facing the light ('lit'), facing away ('shade'), or side-on to it ('side').
-const MOULDING: Record<FrameColour, Record<'lit' | 'side' | 'shade', [string, string]>> = {
+type Tones = Record<'lit' | 'side' | 'shade', [string, string]>
+const MOULDING: Record<WoodColour, Tones> = {
   Black: {
     lit: ['#3d3d3c', '#1f1f1f'],
     side: ['#2a2a2a', '#161616'],
@@ -102,6 +115,21 @@ const MOULDING: Record<FrameColour, Record<'lit' | 'side' | 'shade', [string, st
   },
 }
 
+// Aluminium: no photographs, so drawn, with a brushed sheen along each length.
+const METAL_MOULDING: Record<FrameColour, Tones> = {
+  Black: { lit: ['#4a4a4a', '#262626'], side: ['#333333', '#1c1c1c'], shade: ['#222222', '#111111'] },
+  White: { lit: ['#ffffff', '#efefed'], side: ['#f5f5f3', '#e4e4e1'], shade: ['#e6e6e3', '#d3d3cf'] },
+  Silver: { lit: ['#eef0f1', '#b9bdc0'], side: ['#d6d9db', '#a3a7ab'], shade: ['#b5b9bc', '#878b8f'] },
+  Gold: { lit: ['#f1dfa6', '#c4a25a'], side: ['#dcc283', '#b08d47'], shade: ['#c2a666', '#957538'] },
+  Natural: { lit: ['#e6cda3', '#d7ba8a'], side: ['#d9bd8f', '#c9aa79'], shade: ['#c6a876', '#b39260'] },
+}
+
+/** The tones of a frame's moulding. */
+function tones(frame: PrintVariant['frame']): Tones {
+  const colour = frameColour(frame) ?? 'Black'
+  return frameKind(frame) === 'metal' ? METAL_MOULDING[colour] : MOULDING[colour as WoodColour] ?? MOULDING.Black
+}
+
 // Photographs of each moulding, one strip per side (cut from a photo of a frame corner and
 // made to repeat seamlessly). A colour without photos uses the drawn moulding.
 const photoStrips = (name: string): Record<Side, string> => ({
@@ -110,7 +138,7 @@ const photoStrips = (name: string): Record<Side, string> => ({
   bottom: `/frames/${name}-bottom.webp`,
   left: `/frames/${name}-left.webp`,
 })
-const MOULDING_PHOTO: Partial<Record<FrameColour, Record<Side, string>>> = {
+const MOULDING_PHOTO: Partial<Record<WoodColour, Record<Side, string>>> = {
   Black: photoStrips('black'),
   White: photoStrips('white'),
   Natural: photoStrips('natural'),
@@ -144,12 +172,14 @@ function mitre(side: Side, width: string): React.CSSProperties {
   }[side]
 }
 
-function mouldingStyle(colour: FrameColour, side: Side, light: Light, face: number): React.CSSProperties {
+function mouldingStyle(frame: PrintVariant['frame'], side: Side, light: Light, face: number): React.CSSProperties {
   const lit = facing(side, light)
-  const [outer, inner] = MOULDING[colour][lit]
+  const [outer, inner] = tones(frame)[lit]
+  const colour = frameColour(frame)
+  const metal = frameKind(frame) === 'metal'
   const across = { top: '180deg', right: '270deg', bottom: '0deg', left: '90deg' }[side]
   const horizontal = side === 'top' || side === 'bottom'
-  const photo = MOULDING_PHOTO[colour]?.[side]
+  const photo = metal ? undefined : MOULDING_PHOTO[colour as WoodColour]?.[side]
   const layers: string[] = []
   if (photo) {
     const wash = (colour === 'Black' ? PHOTO_LIGHT : colour === 'White' ? PHOTO_LIGHT_WHITE : PHOTO_LIGHT_PALE)[lit]
@@ -163,6 +193,15 @@ function mouldingStyle(colour: FrameColour, side: Side, light: Light, face: numb
     layers.push(
       `linear-gradient(${across}, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 18%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.30) 100%)`
     )
+    if (metal) {
+      // Fine lengthwise brushing, and a bright edge where the profile turns.
+      layers.push(
+        `repeating-linear-gradient(${horizontal ? '0deg' : '90deg'}, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0) 1px, rgba(0,0,0,0.04) 2px, rgba(255,255,255,0) 3px)`,
+        `linear-gradient(${across}, rgba(255,255,255,0) 30%, rgba(255,255,255,${colour === 'Black' ? 0.06 : 0.22}) 45%, rgba(255,255,255,0) 60%)`
+      )
+      layers.push(`linear-gradient(${across}, ${outer} 0%, ${inner} 92%)`)
+      return { position: 'absolute', background: layers.join(', '), ...mitre(side, cm(face)) }
+    }
     if (colour === 'Natural') {
       layers.push(
         `repeating-linear-gradient(${horizontal ? '0deg' : '90deg'}, rgba(105,70,25,0.13) 0px, rgba(105,70,25,0) 1px, rgba(105,70,25,0) 3px, rgba(105,70,25,0.07) 4px, rgba(105,70,25,0) 6px)`
@@ -200,8 +239,9 @@ function geometry(
   aspectRatio: number | undefined,
   region: DeliveryRegion
 ): Geometry {
-  const profile = PROFILE[region]
-  const framed = frame !== 'Unframed'
+  const kind = frameKind(frame)
+  const framed = kind !== 'unframed'
+  const profile = PROFILE[region][kind === 'unframed' ? 'classic' : kind]
   const mounted = framed && mount
   // A mounted 3:2 print keeps its size and goes in a bigger frame; other mounts sit inside
   // a frame of the chosen size and the picture shrinks.
@@ -271,7 +311,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
       aria-hidden
       className="pointer-events-none absolute inset-0 mix-blend-multiply"
       // A white frame should still read as white against a warm wall, so it takes less of the room's colour.
-      style={{ background: `linear-gradient(90deg, ${tint[0]}, ${tint[1]})`, opacity: frame === 'White' ? 0.4 : 1 }}
+      style={{ background: `linear-gradient(90deg, ${tint[0]}, ${tint[1]})`, opacity: frameColour(frame) === 'White' ? 0.4 : 1 }}
     />
   )
 
@@ -292,7 +332,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
     )
   }
 
-  const colour = frame as FrameColour
+  const colour = frameColour(frame)
   // The moulding's inner lip shades the recessed mount or print on the side away from the light.
   const lip = `inset ${cm(light.x * g.profile.rebateDepth * 0.26)} ${cm(g.profile.rebateDepth * (0.15 + light.y * 0.24))} ${cm(0.8)} rgba(0,0,0,0.26), inset 0 0 ${cm(0.35)} rgba(0,0,0,0.10)`
   return (
@@ -302,7 +342,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         width: cm(g.outerW),
         height: cm(g.outerH),
         // Under the moulding, so the mitre seams show wood rather than the wall.
-        background: MOULDING[colour].side[1],
+        background: tones(frame).side[1],
         boxShadow: [
           `${away(g.profile.depth * 0.55, 1.0)} ${cm(g.profile.depth * 1.5)} ${cm(-0.6)} rgba(40,30,15,0.40)`,
           `${away(0.15, 0.25)} ${cm(0.45)} ${cm(-0.05)} rgba(0,0,0,0.30)`,
@@ -345,7 +385,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         />
       </div>
       {SIDES.map(side => (
-        <div key={side} style={mouldingStyle(colour, side, light, g.profile.face)} />
+        <div key={side} style={mouldingStyle(frame, side, light, g.profile.face)} />
       ))}
       {roomLight}
     </div>

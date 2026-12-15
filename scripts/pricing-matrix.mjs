@@ -3,7 +3,12 @@
 // provider base cost + shipping + Stripe fee (~1.5% + 25p) + your margin.
 // `npm run check-prodigi` shows Prodigi's cost next to each of these.
 
-export const FRAMES = ['Unframed', 'Black', 'White', 'Natural']
+// Classic frames are priced in the tables below. Gallery frames (deeper; real glass in North
+// America) and metal frames (North America only) cost the classic price plus PREMIUM.
+export const CLASSIC_FRAMES = ['Unframed', 'Black', 'White', 'Natural']
+export const GALLERY_FRAMES = ['Gallery Black', 'Gallery White', 'Gallery Natural']
+export const METAL_FRAMES = ['Metal Black', 'Metal White', 'Metal Silver', 'Metal Gold']
+export const FRAMES = [...CLASSIC_FRAMES, ...GALLERY_FRAMES, ...METAL_FRAMES]
 
 export const SIZES = ['A4', 'A3', 'A2', 'A1']
 export const PRICING = {
@@ -50,15 +55,35 @@ export const MOUNT_SURCHARGE = {
   '50×75': 3000,
 }
 
+// What a gallery or metal frame adds to the classic frame's price, by size. Prodigi's box frame
+// costs what its classic frame does; Artelo's premium oak $6–13 more than its standard oak, and
+// its metal the same as standard oak.
+export const PREMIUM_SURCHARGE = {
+  A4: 1500, '20×20': 1500, '20×30': 1500,
+  A3: 2000, '30×30': 2000, '30×45': 2000,
+  A2: 3000, '40×40': 3000, '40×60': 3000,
+  A1: 4000, '50×50': 4000, '50×75': 4000,
+}
+
+// Artelo makes metal frames in these of our sizes (none in A sizes or 20×30), and with a mat
+// only at 50×75 among sizes we also sell unmounted in metal. Must match
+// lib/fulfillment/artelo-catalog.ts; a test checks.
+export const METAL_SIZES = ['30×45', '40×60', '50×75', '20×20', '30×30', '40×40', '50×50']
+export const METAL_MOUNT_SIZES = ['50×75']
+
 /** Every variant sold at a size: each frame, and each framed option again with a mount. */
 export function variantsFor(size) {
   const base = PRICING[size] ?? SQUARE_PRICING[size] ?? RATIO_3_2_PRICING[size]
   const out = []
   for (const frame of FRAMES) {
-    out.push({ size, frame, mount: false, price: base[frame] })
-    if (frame !== 'Unframed' && MOUNT_SURCHARGE[size] != null) {
-      out.push({ size, frame, mount: true, price: base[frame] + MOUNT_SURCHARGE[size] })
-    }
+    const metal = METAL_FRAMES.includes(frame)
+    if (metal && !METAL_SIZES.includes(size)) continue
+    const classic = frame.replace(/^(Gallery|Metal) /, '')
+    // Silver and gold metal are priced as black.
+    const price = CLASSIC_FRAMES.includes(frame) ? base[frame] : (base[classic] ?? base.Black) + PREMIUM_SURCHARGE[size]
+    out.push({ size, frame, mount: false, price })
+    const mountable = frame !== 'Unframed' && MOUNT_SURCHARGE[size] != null && (!metal || METAL_MOUNT_SIZES.includes(size))
+    if (mountable) out.push({ size, frame, mount: true, price: price + MOUNT_SURCHARGE[size] })
   }
   return out
 }

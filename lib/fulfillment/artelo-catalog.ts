@@ -1,8 +1,9 @@
 import type { PrintVariant } from '@/lib/types'
+import { frameKind } from '@/lib/print-options'
 
 // Artelo specifies products by a set of enums (verified live against the API),
 // not arbitrary SKU ids. We sell Individual Art Prints, fine-art archival matte,
-// in oak frames. These maps translate our (size, frame) to Artelo's enum codes.
+// in oak and metal frames. These maps translate our (size, frame) to Artelo's enum codes.
 
 export const ARTELO_PRODUCT = 'IndividualArtPrint'
 export const ARTELO_PAPER = 'ArchivalMatteFineArt'
@@ -32,13 +33,27 @@ export const ARTELO_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>> 
   '50×75': 'x24x36',
 }
 
-// Our frame label → Artelo frameColor code (oak frames).
+// Our frame style → Artelo frameColor code. Classic is the standard oak frame (14 × 16 mm,
+// acrylic); Gallery the premium oak (18 × 26 mm, real glass); Metal the standard aluminium
+// (11 × 16 mm, acrylic).
 export const ARTELO_FRAME_COLOR: Record<PrintVariant['frame'], string> = {
   Unframed: 'Unframed',
   Black: 'BlackOak',
   White: 'WhiteOak',
   Natural: 'NaturalOak',
+  'Gallery Black': 'BlackPremiumOak',
+  'Gallery White': 'WhitePremiumOak',
+  'Gallery Natural': 'NaturalPremiumOak',
+  'Metal Black': 'BlackMetal',
+  'Metal White': 'WhiteMetal',
+  'Metal Silver': 'SilverMetal',
+  'Metal Gold': 'GoldMetal',
 }
+
+// Artelo makes metal frames in fewer sizes than oak, and none in A sizes; premium oak skips
+// 20×20″ (checked against its costs endpoint 2026-12-15). Codes are Artelo's sizes.
+export const ARTELO_METAL_SIZES = new Set(['x12x18', 'x16x24', 'x20x30', 'x11x17', 'x24x36', 'x8x8', 'x12x12', 'x16x16', 'x20x20'])
+export const ARTELO_PREMIUM_OAK_MISSING = new Set(['x20x20'])
 
 export interface ArteloItemSpec {
   catalogProductId: string
@@ -64,6 +79,9 @@ export function arteloSpecFor(
   const sizeCode = mount ? (frame === 'Unframed' ? undefined : ARTELO_MOUNTED_SIZE[size]) : ARTELO_SIZE[size]
   const frameColor = ARTELO_FRAME_COLOR[frame]
   if (!sizeCode || !frameColor) return null
+  const kind = frameKind(frame)
+  if (kind === 'metal' && !ARTELO_METAL_SIZES.has(sizeCode)) return null
+  if (kind === 'gallery' && ARTELO_PREMIUM_OAK_MISSING.has(sizeCode)) return null
   return {
     catalogProductId: ARTELO_PRODUCT,
     size: sizeCode,

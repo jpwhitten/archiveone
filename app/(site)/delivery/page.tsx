@@ -54,6 +54,10 @@ export default function DeliveryPage() {
           prints arrive ready to hang in protective packaging.
         </p>
         <p>
+          Metal frames are made in the US, so they can only be delivered to the US, Canada and
+          Mexico. Checkout will only offer those countries for an order that includes one.
+        </p>
+        <p>
           If you order more than one print they may be made at different labs and arrive
           separately.
         </p>

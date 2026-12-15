@@ -10,12 +10,34 @@ import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
 import { mountImageLabel, mountedFrameLabel } from '@/lib/mount'
-import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, familiesOf, sizeFamily, type SizeFamily } from '@/lib/print-options'
+import { FRAME_KINDS, FRAME_KIND_NAME, PRINT_SIZES as SIZES, familiesOf, frameColour, frameKind, frameStyleFor, sizeFamily, type FrameColour, type FrameKind, type SizeFamily } from '@/lib/print-options'
 import { cropAxis, cropLoss, sheetRatio, usesCrop } from '@/lib/print-crop'
 import type { Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
+}
+
+const COLOURS: FrameColour[] = ['Black', 'White', 'Natural', 'Silver', 'Gold']
+const SWATCH: Record<FrameColour, string> = {
+  Black: '#1f1f1f',
+  White: '#f6f5f2',
+  Natural: '#d7ba8a',
+  Silver: 'linear-gradient(135deg, #eef0f1, #a3a7ab)',
+  Gold: 'linear-gradient(135deg, #f1dfa6, #b08d47)',
+}
+
+/** What the visitor is looking at, by frame kind and region (the frames are made near them). */
+function frameNote(kind: FrameKind, region: 'na' | 'world'): string {
+  if (kind === 'metal') return 'Slim aluminium, 1.1 cm wide. Made in the US, for delivery to North America only.'
+  if (kind === 'gallery') {
+    return region === 'na'
+      ? 'Shown as made for North America: solid oak, 1.8 cm wide and 2.6 cm deep, with real glass.'
+      : 'Shown as made for delivery outside North America: a deep box frame, 2 cm wide and 3.3 cm off the wall.'
+  }
+  return region === 'na'
+    ? 'Shown as made for North America: a slim 1.4 cm frame.'
+    : 'Shown as made for delivery outside North America: a 2 cm frame.'
 }
 
 const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
@@ -30,7 +52,7 @@ function familyCaption(family: SizeFamily, imageRatio?: number) {
 }
 
 export default function PrintSelector({ photo }: Props) {
-  const { size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
+  const { variants, size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
   const { addItem, openCart, items } = useCart()
   const region = useDeliveryRegion()
 
@@ -39,12 +61,18 @@ export default function PrintSelector({ photo }: Props) {
 
   const sizes = photo.variants?.map(v => v.size)
   const trim = usesCrop(size, photo.imageAspectRatio, sizes) ? photo.printTrim : undefined
-  const availableSizes = SIZES.filter(s => photo.variants?.some(v => v.size === s))
+  const availableSizes = SIZES.filter(s => variants.some(v => v.size === s))
   // A photo sold in more than one family (a 3:2 photo in 3:2 and A sizes) shows each as its own row.
   const sizeGroups = familiesOf(sizes)
     .map(family => ({ family, sizes: availableSizes.filter(s => sizeFamily(s) === family) }))
     .filter(group => group.sizes.length > 0)
-  const availableFrames = FRAMES.filter(f => photo.variants?.some(v => v.size === size && v.frame === f))
+  // The frame is picked as a kind, then a colour; both offer only what is sold at this size here.
+  const atSize = variants.filter(v => v.size === size)
+  const kind = frameKind(frame)
+  const kinds = FRAME_KINDS.filter(k => atSize.some(v => frameKind(v.frame) === k))
+  const colours = COLOURS.filter(c => atSize.some(v => frameKind(v.frame) === kind && frameColour(v.frame) === c))
+  const pickKind = (k: FrameKind) =>
+    setFrame(frameStyleFor(k, frameColour(frame)) ?? atSize.find(v => frameKind(v.frame) === k)?.frame ?? frame)
 
   // On small screens the Add to cart button starts well below the first screen, so until it
   // scrolls into view a slim bar at the foot of the window offers the same thing.
@@ -126,25 +154,40 @@ export default function PrintSelector({ photo }: Props) {
       <div>
         <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Frame</p>
         <div className="flex gap-2 flex-wrap">
-          {availableFrames.map(f => (
+          {kinds.map(k => (
             <button
-              key={f}
-              onClick={() => setFrame(f)}
+              key={k}
+              onClick={() => pickKind(k)}
               className={`px-4 py-2 text-sm font-mono border transition-colors ${
-                frame === f ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
+                kind === k ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
               }`}
             >
-              {f}
+              {FRAME_KIND_NAME[k]}
             </button>
           ))}
         </div>
+        {kind !== 'unframed' && colours.length > 0 && (
+          <div className="flex gap-2 flex-wrap mt-3" role="group" aria-label="Frame colour">
+            {colours.map(c => (
+              <button
+                key={c}
+                onClick={() => setFrame(frameStyleFor(kind, c) ?? frame)}
+                aria-pressed={frameColour(frame) === c}
+                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-mono border transition-colors ${
+                  frameColour(frame) === c ? 'border-ink' : 'border-ink/20 hover:border-ink'
+                }`}
+              >
+                <span aria-hidden className="h-3 w-3 rounded-full border border-ink/20" style={{ background: SWATCH[c] }} />
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
         {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
             The region is a guess from the visitor's location, so it can be changed here or in the footer. */}
-        {frame !== 'Unframed' && (
+        {kind !== 'unframed' && (
           <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
-            {region === 'na'
-              ? 'Shown as made for North America: a slim 1.4 cm frame.'
-              : 'Shown as made for delivery outside North America: a 2 cm frame.'}{' '}
+            {frameNote(kind, region)}{' '}
             <button
               type="button"
               onClick={() => setDeliveryRegion(region === 'na' ? 'world' : 'na')}

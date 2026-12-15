@@ -19,7 +19,29 @@ test('frames map to oak frameColor codes', () => {
     Black: 'BlackOak',
     White: 'WhiteOak',
     Natural: 'NaturalOak',
+    'Gallery Black': 'BlackPremiumOak',
+    'Gallery White': 'WhitePremiumOak',
+    'Gallery Natural': 'NaturalPremiumOak',
+    'Metal Black': 'BlackMetal',
+    'Metal White': 'WhiteMetal',
+    'Metal Silver': 'SilverMetal',
+    'Metal Gold': 'GoldMetal',
   })
+})
+
+test('gallery frames are premium oak, everywhere but 50×50', () => {
+  expect(arteloSpecFor('A3', 'Gallery Black')?.frameColor).toBe('BlackPremiumOak')
+  expect(arteloSpecFor('40×60', 'Gallery Natural', true)).toMatchObject({ size: 'x20x28', includeMats: true })
+  expect(arteloSpecFor('50×50', 'Gallery White')).toBeNull()
+})
+
+test('metal frames only in the sizes Artelo makes them', () => {
+  expect(arteloSpecFor('40×60', 'Metal Silver')).toMatchObject({ size: 'x16x24', frameColor: 'SilverMetal' })
+  expect(arteloSpecFor('50×75', 'Metal Gold', true)).toMatchObject({ size: 'x24x36', includeMats: true })
+  expect(arteloSpecFor('30×30', 'Metal Black')?.size).toBe('x12x12')
+  expect(arteloSpecFor('A3', 'Metal Black')).toBeNull()
+  expect(arteloSpecFor('20×30', 'Metal White')).toBeNull()
+  expect(arteloSpecFor('40×60', 'Metal Black', true)).toBeNull() // no 20×28″ metal
 })
 
 test('arteloSpecFor returns the full enum spec for a valid size+frame', () => {
