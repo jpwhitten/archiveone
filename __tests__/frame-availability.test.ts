@@ -2,7 +2,7 @@ import { allowedCountries, availableIn, regionsFor } from '@/lib/frame-availabil
 import { frameAt } from '@/lib/print-choice'
 import { frameColour, frameKind, frameStyleFor } from '@/lib/print-options'
 import { arteloSpecFor } from '@/lib/fulfillment/artelo-catalog'
-import { FRAMES, METAL_FRAMES, RATIO_3_2_SIZES, SIZES, SQUARE_SIZES, variantsFor } from '@/scripts/pricing-matrix.mjs'
+import { FRAMES, METAL_FRAMES, RATIO_3_2_SIZES, RATIO_3_4_SIZES, RATIO_4_5_SIZES, SIZES, SQUARE_SIZES, variantsFor } from '@/scripts/pricing-matrix.mjs'
 import type { PrintVariant } from '@/lib/types'
 
 const v = (size: string, frame: string, mount = false) => ({ size, frame, mount }) as Pick<PrintVariant, 'size' | 'frame'> & { mount: boolean }
@@ -37,12 +37,12 @@ describe('where each frame can be delivered', () => {
     expect(availableIn(v('A3', 'Gallery Black', true), 'na')).toBe(false) // Artelo mats only 3:2 here
   })
   it('every priced variant can be delivered somewhere', () => {
-    for (const size of [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES]) {
+    for (const size of [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES]) {
       for (const variant of variantsFor(size) as PrintVariant[]) expect([variant, regionsFor(variant)]).not.toEqual([variant, []])
     }
   })
   it('prices metal exactly where Artelo makes it', () => {
-    for (const size of [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES]) {
+    for (const size of [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES]) {
       const priced = variantsFor(size).filter((x: { frame: string }) => METAL_FRAMES.includes(x.frame))
       for (const frame of METAL_FRAMES) {
         for (const mount of [false, true]) {

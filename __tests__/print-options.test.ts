@@ -1,12 +1,12 @@
 import { FRAME_STYLES, PRINT_SIZES } from '@/lib/print-options'
-import { FRAMES, RATIO_3_2_SIZES, SIZES, SQUARE_SIZES } from '@/scripts/pricing-matrix.mjs'
+import { FRAMES, RATIO_3_2_SIZES, RATIO_3_4_SIZES, RATIO_4_5_SIZES, SIZES, SQUARE_SIZES } from '@/scripts/pricing-matrix.mjs'
 import { PRODIGI_SIZE } from '@/lib/fulfillment/prodigi-catalog'
 
 // The Studio rejects a variant whose size or frame is not in these lists, which blocks
 // publishing the photo. They must cover everything the pricing script can write.
 describe('print options the Studio accepts', () => {
   it('cover every size the pricing script writes', () => {
-    expect([...PRINT_SIZES].sort()).toEqual([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].sort())
+    expect([...PRINT_SIZES].sort()).toEqual([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES].sort())
   })
 
   it('cover every frame the pricing script writes', () => {
@@ -19,7 +19,8 @@ describe('print options the Studio accepts', () => {
 })
 
 import { familiesOf, familyOf, sellableVariants, sizeFamily, sizeRank, withinMaxSize } from '@/lib/print-options'
-import { sizesUpTo } from '@/scripts/pricing-matrix.mjs'
+import { SIZE_RANK as SCRIPT_SIZE_RANK, sizesUpTo } from '@/scripts/pricing-matrix.mjs'
+import { SIZE_RANK } from '@/lib/print-options'
 
 describe('largest print size', () => {
   it('ranks sizes smallest first within each family', () => {
@@ -61,7 +62,8 @@ describe('largest print size', () => {
   })
 
   it('agrees with the pricing script for every size and limit', () => {
-    for (const family of [SIZES, SQUARE_SIZES]) {
+    expect(SCRIPT_SIZE_RANK).toEqual(SIZE_RANK)
+    for (const family of [SIZES, SQUARE_SIZES, RATIO_3_2_SIZES, RATIO_4_5_SIZES, RATIO_3_4_SIZES]) {
       for (const max of [undefined, 'huge', ...PRINT_SIZES]) {
         expect(sizesUpTo(family, max)).toEqual(family.filter((s: string) => withinMaxSize(s, max)))
       }
@@ -90,5 +92,14 @@ describe('size families', () => {
     expect(['20×30', '30×45', '40×60', '50×75'].map(sizeRank)).toEqual([0, 1, 2, 3])
     expect(['20×30', '30×45', '40×60', '50×75'].filter(s => withinMaxSize(s, 'A2'))).toEqual(['20×30', '30×45', '40×60'])
     expect(sizesUpTo(RATIO_3_2_SIZES, '40×60')).toEqual(['20×30', '30×45', '40×60'])
+  })
+
+  it('places 4:5 and 3:4 sizes by how large they are', () => {
+    expect(sizeFamily('20×25')).toBe('4:5')
+    expect(sizeFamily('30×40')).toBe('3:4')
+    expect(['20×25', '40×50', '60×75'].map(sizeRank)).toEqual([0, 2, 3])
+    expect(['30×40', '45×60', '60×80'].map(sizeRank)).toEqual([1, 2, 3])
+    expect(['20×25', '40×50', '60×75'].filter(s => withinMaxSize(s, 'A3'))).toEqual(['20×25'])
+    expect(sizesUpTo(RATIO_3_4_SIZES, 'A2')).toEqual(['30×40', '45×60'])
   })
 })

@@ -26,7 +26,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@sanity/client'
 import { readFileSync } from 'node:fs'
-import { SIZES, FRAMES, SQUARE_SIZES, RATIO_3_2_SIZES, sizesUpTo, variantsFor } from './pricing-matrix.mjs'
+import { SIZES, FRAMES, SQUARE_SIZES, RATIO_3_2_SIZES, RATIO_4_5_SIZES, RATIO_3_4_SIZES, sizesUpTo, variantsFor } from './pricing-matrix.mjs'
 
 // ---- Load .env.local (this is a standalone script, not run by Next.js) ----
 function loadEnv() {
@@ -89,16 +89,20 @@ async function pricePhoto(slug, { markForSale }) {
 
   console.log(`\nPhoto: ${photo.title}  (${photo.slug})`)
   console.log(dryRun ? '(dry run — no changes will be made)\n' : '')
-  // The photo's shape picks the size family: square, 3:2 (either way up), or A-series for the rest.
+  // The photo's shape picks the size family: square, 3:2, 4:5 or 3:4 (either way up), or A-series
+  // for the rest.
   const long = photo.aspectRatio == null ? null : Math.max(photo.aspectRatio, 1 / photo.aspectRatio)
-  const format = long == null ? 'A-series' : long <= 1.06 ? 'square' : Math.abs(long - 1.5) <= 0.03 ? '3:2' : 'A-series'
-  // 3:2 photos are sold in 3:2 (the whole frame) and in A sizes too; 3:2 comes first, so it is
-  // what the page opens on. The photo's "Largest print size" in the Studio caps each family.
-  const families = format === 'square' ? [SQUARE_SIZES] : format === '3:2' ? [RATIO_3_2_SIZES, SIZES] : [SIZES]
+  const near = ratio => long != null && Math.abs(long - ratio) <= 0.03
+  const format = long == null ? 'A-series' : long <= 1.06 ? 'square' : near(1.5) ? '3:2' : near(1.25) ? '4:5' : near(4 / 3) ? '3:4' : 'A-series'
+  // 3:2, 4:5 and 3:4 photos are sold in their own shape (the whole photo) and in A sizes too; their
+  // own shape comes first, so it is what the page opens on. The photo's "Largest print size" in
+  // the Studio caps each family.
+  const OWN = { '3:2': RATIO_3_2_SIZES, '4:5': RATIO_4_5_SIZES, '3:4': RATIO_3_4_SIZES }
+  const families = format === 'square' ? [SQUARE_SIZES] : OWN[format] ? [OWN[format], SIZES] : [SIZES]
   const allSizes = families.flat()
   const sizes = families.flatMap(family => sizesUpTo(family, photo.maxSize))
   const label = v => `${v.size} · ${(v.frame + (v.mount ? ' + mount' : '')).padEnd(15)}`
-  console.log(`Format: ${format}${format === '3:2' ? ' (also A sizes)' : ''}`)
+  console.log(`Format: ${format}${OWN[format] ? ' (also A sizes)' : ''}`)
   const skipped = allSizes.filter(s => !sizes.includes(s))
   console.log(skipped.length ? `Largest print size: ${photo.maxSize} — skipping ${skipped.join(', ')}\n` : '')
 

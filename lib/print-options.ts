@@ -2,15 +2,18 @@
 // size added to the pricing matrix must be added here too (a test checks they match).
 
 // Each family runs smallest to largest. A photo's family is picked by its shape: square photos
-// in squares, everything else in A sizes. 3:2 photos (most camera frames) are sold in 3:2, which
-// prints the whole frame, and in A sizes as well.
+// in squares, everything else in A sizes. Photos shot 3:2 (most camera frames), 4:5 or 3:4 are
+// also sold in sizes of their own shape, which print the whole photo, as well as in A sizes.
+// 4:5 and 3:4 have three sizes each: both makers make only these, unframed and framed.
 export const A_SIZES = ['A4', 'A3', 'A2', 'A1'] as const
 export const SQUARE_SIZES = ['20×20', '30×30', '40×40', '50×50'] as const
 export const RATIO_3_2_SIZES = ['20×30', '30×45', '40×60', '50×75'] as const
+export const RATIO_4_5_SIZES = ['20×25', '40×50', '60×75'] as const
+export const RATIO_3_4_SIZES = ['30×40', '45×60', '60×80'] as const
 
-export const SIZE_FAMILIES = [A_SIZES, SQUARE_SIZES, RATIO_3_2_SIZES] as const
+export const SIZE_FAMILIES = [A_SIZES, SQUARE_SIZES, RATIO_3_2_SIZES, RATIO_4_5_SIZES, RATIO_3_4_SIZES] as const
 
-export const PRINT_SIZES = [...A_SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES] as const
+export const PRINT_SIZES = [...A_SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES] as const
 // A frame is a kind and a colour. Classic frames keep their plain colour names, which every
 // existing price, basket and order uses. Gallery is a deeper frame (Prodigi's box frame; in North
 // America, Artelo's premium oak with real glass). Metal is Artelo's aluminium, made only in the US.
@@ -31,7 +34,7 @@ export const FRAME_STYLES = [
 export type PrintSize = (typeof PRINT_SIZES)[number]
 export type FrameStyle = (typeof FRAME_STYLES)[number]
 
-export type SizeFamily = 'a' | 'square' | '3:2'
+export type SizeFamily = 'a' | 'square' | '3:2' | '4:5' | '3:4'
 
 export type FrameKind = 'unframed' | 'classic' | 'gallery' | 'metal'
 export type FrameColour = 'Black' | 'White' | 'Natural' | 'Silver' | 'Gold'
@@ -58,7 +61,13 @@ export function frameStyleFor(kind: FrameKind, colour: FrameColour | null): Fram
   return (FRAME_STYLES as readonly string[]).includes(name ?? '') ? (name as FrameStyle) : undefined
 }
 
-const FAMILY_OF: Record<SizeFamily, readonly string[]> = { a: A_SIZES, square: SQUARE_SIZES, '3:2': RATIO_3_2_SIZES }
+const FAMILY_OF: Record<SizeFamily, readonly string[]> = {
+  a: A_SIZES,
+  square: SQUARE_SIZES,
+  '3:2': RATIO_3_2_SIZES,
+  '4:5': RATIO_4_5_SIZES,
+  '3:4': RATIO_3_4_SIZES,
+}
 
 /** The family a size belongs to, or null if it is not one we sell. */
 export function sizeFamily(size: string | undefined | null): SizeFamily | null {
@@ -89,15 +98,23 @@ export function familiesOf(sizes: (string | undefined | null)[] | undefined): Si
 }
 
 /** Long edge over short edge of the paper in each family. */
-export const FAMILY_RATIO: Record<SizeFamily, number> = { a: Math.SQRT2, square: 1, '3:2': 1.5 }
+export const FAMILY_RATIO: Record<SizeFamily, number> = { a: Math.SQRT2, square: 1, '3:2': 1.5, '4:5': 1.25, '3:4': 4 / 3 }
 
-/** Position of a size within its family, smallest first (A4, 20×20 and 20×30 are 0). -1 if unknown. */
+/**
+ * How large a size is, on the A-size scale: 0 for A4 and its peers (20×20, 20×30, 20×25), up to
+ * 3 for A1 (50×50, 50×75, 60×75, 60×80). A family of three skips the step it has no size for.
+ * -1 if unknown. scripts/pricing-matrix.mjs keeps the same table; a test checks they agree.
+ */
+export const SIZE_RANK: Record<string, number> = {
+  A4: 0, A3: 1, A2: 2, A1: 3,
+  '20×20': 0, '30×30': 1, '40×40': 2, '50×50': 3,
+  '20×30': 0, '30×45': 1, '40×60': 2, '50×75': 3,
+  '20×25': 0, '40×50': 2, '60×75': 3,
+  '30×40': 1, '45×60': 2, '60×80': 3,
+}
+
 export function sizeRank(size: string): number {
-  for (const family of SIZE_FAMILIES) {
-    const i = (family as readonly string[]).indexOf(size)
-    if (i >= 0) return i
-  }
-  return -1
+  return SIZE_RANK[size] ?? -1
 }
 
 /**

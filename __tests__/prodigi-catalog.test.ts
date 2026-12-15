@@ -66,3 +66,13 @@ test('gallery frames map to the box frame, with and without a mount', () => {
 test('Prodigi makes no metal frames', () => {
   expect(prodigiSpecFor('40×60', 'Metal Silver')).toBeNull()
 })
+
+test('4:5 and 3:4 sizes map to inch sizes, and 3:4 mounts to a bigger frame with a 3:4 opening', () => {
+  expect(prodigiSpecFor('40×50', 'Unframed')?.sku).toBe('GLOBAL-HPR-16X20')
+  expect(prodigiSpecFor('60×80', 'Gallery Black')?.sku).toBe('GLOBAL-BOX-24X32')
+  expect(prodigiSpecFor('30×40', 'Black', true)?.sku).toBe('GLOBAL-CFPM-16X20')
+  expect(prodigiSpecFor('45×60', 'White', true)?.sku).toBe('GLOBAL-CFPM-22X28')
+  expect(prodigiSpecFor('45×60', 'Gallery White', true)).toBeNull() // no 22×28 box frame
+  expect(prodigiSpecFor('40×50', 'Black', true)).toBeNull() // no 4:5 opening
+  expect(prodigiSpecFor('60×80', 'Black', true)).toBeNull()
+})

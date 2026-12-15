@@ -34,13 +34,31 @@ const RATIO_3_2_SIZES: SizeRow[] = [
   { name: '20×30', w: 200, h: 300, cm: '20 × 30 cm' },
 ]
 
-const FAMILIES: Record<SizeFamily, SizeRow[]> = { a: A_SIZES, square: SQUARE_SIZES, '3:2': RATIO_3_2_SIZES }
+const RATIO_4_5_SIZES: SizeRow[] = [
+  { name: '60×75', w: 600, h: 750, cm: '60 × 75 cm' },
+  { name: '40×50', w: 400, h: 500, cm: '40 × 50 cm' },
+  { name: '20×25', w: 200, h: 250, cm: '20 × 25 cm' },
+]
+
+const RATIO_3_4_SIZES: SizeRow[] = [
+  { name: '60×80', w: 600, h: 800, cm: '60 × 80 cm' },
+  { name: '45×60', w: 450, h: 600, cm: '45 × 60 cm' },
+  { name: '30×40', w: 300, h: 400, cm: '30 × 40 cm' },
+]
+
+const FAMILIES: Record<SizeFamily, SizeRow[]> = {
+  a: A_SIZES,
+  square: SQUARE_SIZES,
+  '3:2': RATIO_3_2_SIZES,
+  '4:5': RATIO_4_5_SIZES,
+  '3:4': RATIO_3_4_SIZES,
+}
 
 const HUMAN_CM = 170
 const PX_PER_MM = 280 / 841 // fixed: A1's 841mm height = 280px
 const humanH = HUMAN_CM * 10 * PX_PER_MM
 
-const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
+const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2', '4:5': '4:5', '3:4': '3:4' }
 
 interface Props {
   /** The families the photo is sold in; the first is drawn first. */

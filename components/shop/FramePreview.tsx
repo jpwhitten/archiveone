@@ -78,6 +78,12 @@ const SIZE_LABEL: Record<PrintVariant['size'], string> = {
   '30×45': '30 × 45 cm',
   '40×60': '40 × 60 cm',
   '50×75': '50 × 75 cm',
+  '20×25': '20 × 25 cm',
+  '40×50': '40 × 50 cm',
+  '60×75': '60 × 75 cm',
+  '30×40': '30 × 40 cm',
+  '45×60': '45 × 60 cm',
+  '60×80': '60 × 80 cm',
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left'

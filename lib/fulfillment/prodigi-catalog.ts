@@ -36,16 +36,27 @@ export const PRODIGI_SIZE: Record<PrintVariant['size'], string> = {
   '30×45': '12X18',
   '40×60': '16X24',
   '50×75': '20X30',
+  // 4:5 and 3:4, also in inches (16×20″ is 40×50 cm).
+  '20×25': '8X10',
+  '40×50': '16X20',
+  '60×75': '24X30',
+  '30×40': '12X16',
+  '45×60': '18X24',
+  '60×80': '24X32',
 }
 
-// A 3:2 print keeps its size when mounted and the frame grows around it, so a mounted 3:2
-// print uses a bigger frame whose mount opening is exactly 3:2 (checked 2026-12-15).
-// 30×45 has no such frame, so it is not sold with a mount.
+// A 3:2 or 3:4 print keeps its size when mounted and the frame grows around it, so it uses a
+// bigger frame whose mount opening is exactly its shape (from the mounted frames' print areas,
+// checked 2026-12-15). Other 3:2, 3:4 and all 4:5 sizes have no such frame: not sold mounted.
 export const PRODIGI_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>> = {
   '20×30': '12X16', // 30×40 cm frame, 20×30 cm opening
   '40×60': '20X28', // 50×70 cm frame, 40×60 cm opening
   '50×75': 'A1', // 59.4×84.1 cm frame, 49×73 cm opening
+  '30×40': '16X20', // 40×50 cm frame, 30×40 cm opening
+  '45×60': '22X28', // 56×71 cm frame, 45×60 cm opening
 }
+// Mounted sizes Prodigi makes in the classic frame but not the box frame.
+const NO_MOUNTED_BOX = new Set(['22X28'])
 
 // Our frame colour → Prodigi `color` attribute, for the classic and box frames.
 export const PRODIGI_FRAME_COLOR: Partial<Record<string, string>> = {
@@ -80,9 +91,10 @@ export function prodigiSpecFor(
   if (!color) return null
   const gallery = kind === 'gallery'
   if (mount) {
-    // 3:2 sizes mount in their own bigger frame; the others in a frame of the same size.
-    const mountedSize = sizeFamily(size) === '3:2' ? PRODIGI_MOUNTED_SIZE[size] : sizeCode
-    if (!mountedSize) return null
+    // A and square sizes mount in a frame of the same size; the others in their own bigger frame.
+    const family = sizeFamily(size)
+    const mountedSize = family === 'a' || family === 'square' ? sizeCode : PRODIGI_MOUNTED_SIZE[size]
+    if (!mountedSize || (gallery && NO_MOUNTED_BOX.has(mountedSize))) return null
     return {
       sku: `${gallery ? PRODIGI_MOUNTED_BOX_PRODUCT : PRODIGI_MOUNTED_FRAME_PRODUCT}-${mountedSize}`,
       attributes: { color, mountColor: PRODIGI_MOUNT_COLOR },

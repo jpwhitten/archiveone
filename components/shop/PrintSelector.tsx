@@ -36,7 +36,7 @@ interface Props {
   photo: Photo
 }
 
-const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
+const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2', '4:5': '4:5', '3:4': '3:4' }
 
 /** "3:2 · the whole photo" or "A sizes · about 6% trimmed top and bottom". */
 function familyCaption(family: SizeFamily, imageRatio?: number) {
