@@ -96,10 +96,13 @@ const photoStrips = (name: string): Record<Side, string> => ({
 })
 const MOULDING_PHOTO: Partial<Record<FrameColour, Record<Side, string>>> = {
   Black: photoStrips('black'),
+  White: photoStrips('white'),
+  Natural: photoStrips('natural'),
 }
 // The photos are lit evenly from the front; these washes turn each length towards or away
-// from the room's light.
+// from the room's light. Pale wood shows a shadow less than black does, so it gets a lighter one.
 const PHOTO_LIGHT = { lit: 'rgba(255,255,255,0.07)', side: 'rgba(0,0,0,0.06)', shade: 'rgba(0,0,0,0.28)' }
+const PHOTO_LIGHT_PALE = { lit: 'rgba(255,255,255,0.05)', side: 'rgba(0,0,0,0.04)', shade: 'rgba(0,0,0,0.14)' }
 
 /** How a side of something raised faces the light: towards it, away from it, or across it. */
 function facing(side: Side, light: Light): 'lit' | 'side' | 'shade' {
@@ -132,8 +135,9 @@ function mouldingStyle(colour: FrameColour, side: Side, light: Light): React.CSS
   const photo = MOULDING_PHOTO[colour]?.[side]
   const layers: string[] = []
   if (photo) {
+    const wash = (colour === 'Black' ? PHOTO_LIGHT : PHOTO_LIGHT_PALE)[lit]
     layers.push(
-      `linear-gradient(${PHOTO_LIGHT[lit]}, ${PHOTO_LIGHT[lit]})`,
+      `linear-gradient(${wash}, ${wash})`,
       `url(${photo}) 0 0 / ${horizontal ? 'auto 100%' : '100% auto'} ${horizontal ? 'repeat-x' : 'repeat-y'}`
     )
   } else {

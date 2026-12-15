@@ -4,7 +4,6 @@ import hallway from '@/public/rooms/hallway.webp'
 import bedroom from '@/public/rooms/bedroom.webp'
 import study from '@/public/rooms/study.webp'
 import dining from '@/public/rooms/dining.webp'
-import snug from '@/public/rooms/snug.webp'
 import gallery from '@/public/rooms/gallery.webp'
 
 /** Where a room's main light comes from, seen from the camera. */
@@ -80,15 +79,6 @@ export const ROOMS: Room[] = [
     hang: { x: 0.506, y: 0.52, maxBottom: 0.72, minTop: 0.24 },
     light: 'top',
     tint: ['#dbcec1', '#d2bea7'],
-  },
-  {
-    key: 'snug',
-    label: 'Snug',
-    image: snug,
-    widthCm: 366,
-    hang: { x: 0.566, y: 0.3, maxBottom: 0.7, minTop: 0.04 },
-    light: 'right',
-    tint: ['#504c39', '#716e59'],
   },
   {
     key: 'gallery',
