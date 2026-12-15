@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Image from 'next/image'
 import { urlFor } from '@/lib/sanity/image'
 import { MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel } from '@/lib/mount'
+import { visibleRect, type CropRect } from '@/lib/print-crop'
 import type { SanityImage, PrintVariant } from '@/lib/types'
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
   frame: PrintVariant['frame']
   mount?: boolean
   aspectRatio?: number
+  /** The part of the photo the print file holds, when its crop has been moved off centre. */
+  trim?: CropRect
   /** Show one view and hide the switch, for when the page provides its own. */
   view?: View
   /** Width / height of the panel. */
@@ -123,8 +126,37 @@ function geometry(size: PrintVariant['size'], frame: PrintVariant['frame'], moun
   }
 }
 
-function Print({ src, g, frame, sizes }: { src: string; g: Geometry; frame: PrintVariant['frame']; sizes: string }) {
-  const picture = <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
+interface PrintProps {
+  src: string
+  g: Geometry
+  frame: PrintVariant['frame']
+  sizes: string
+  aspectRatio?: number
+  trim?: CropRect
+}
+
+function Print({ src, g, frame, sizes, aspectRatio, trim }: PrintProps) {
+  // The opening the photo shows through, and the part of the photo the lab will put there:
+  // it fills the opening from the centre of the print file, which `trim` describes.
+  const opening = g.windowW / g.windowH
+  const shown = aspectRatio ? visibleRect(aspectRatio, trim, opening) : null
+  const picture = shown ? (
+    <div className="absolute inset-0 overflow-hidden">
+      <div
+        className="absolute"
+        style={{
+          width: `${100 / shown.width}%`,
+          height: `${100 / shown.height}%`,
+          left: `${(-100 * shown.left) / shown.width}%`,
+          top: `${(-100 * shown.top) / shown.height}%`,
+        }}
+      >
+        <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
+      </div>
+    </div>
+  ) : (
+    <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
+  )
 
   if (!g.framed) {
     return (
@@ -242,7 +274,7 @@ function Sofa({ roomW }: { roomW: number }) {
   )
 }
 
-export default function FramePreview({ image, size, frame, mount = false, aspectRatio, view: fixedView, panelRatio = PANEL_RATIO }: Props) {
+export default function FramePreview({ image, size, frame, mount = false, aspectRatio, trim, view: fixedView, panelRatio = PANEL_RATIO }: Props) {
   const [chosenView, setView] = useState<View>('close')
   const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
@@ -278,7 +310,7 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
             className="absolute left-1/2"
             style={{ bottom: cm(FLOOR_CM + HANG_CENTRE_CM - g.outerH / 2), transform: 'translateX(-50%)' }}
           >
-            <Print src={src} g={g} frame={frame} sizes="(min-width: 1024px) 200px, 40vw" />
+            <Print src={src} g={g} frame={frame} aspectRatio={aspectRatio} trim={trim} sizes="(min-width: 1024px) 200px, 40vw" />
           </div>
         </div>
       ) : (
@@ -286,7 +318,7 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
           className="absolute inset-0 flex items-center justify-center"
           style={{ ['--cm' as string]: `calc(100cqw / ${closeW.toFixed(2)})`, paddingBottom: '6%' }}
         >
-          <Print src={src} g={g} frame={frame} sizes="(min-width: 1024px) 420px, 75vw" />
+          <Print src={src} g={g} frame={frame} aspectRatio={aspectRatio} trim={trim} sizes="(min-width: 1024px) 420px, 75vw" />
         </div>
       )}
 

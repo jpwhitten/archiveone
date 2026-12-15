@@ -1,6 +1,7 @@
 import { defineType, defineField, defineArrayMember } from 'sanity'
 import { orderRankField, orderRankOrdering } from '@sanity/orderable-document-list'
 import { FRAME_STYLES, PRINT_SIZES } from '../../lib/print-options'
+import CropPositionInput from '../components/CropPositionInput'
 
 export const photo = defineType({
   name: 'photo',
@@ -65,6 +66,33 @@ export const photo = defineType({
       options: { list: [...PRINT_SIZES] },
       description:
         'Leave blank to offer every size. Set it when the print master is too small for the bigger sizes: larger sizes disappear from the shop straight away. For full quality the master\'s long side should be at least — A4: 3,510 px · A3: 4,960 px · A2: 7,015 px · A1: 9,930 px. Square — 20 cm: 2,400 px · 30 cm: 3,600 px · 40 cm: 4,800 px · 50 cm: 6,000 px.',
+    }),
+    defineField({
+      name: 'cropPosition',
+      title: 'Print crop position',
+      type: 'number',
+      description:
+        'Where the crop falls when the photo is a different shape from the paper. Leave centred unless the crop cuts into the subject.',
+      validation: Rule => Rule.min(0).max(100),
+      components: { input: CropPositionInput },
+    }),
+    // Written by `npm run apply-crops`, never by hand: the crop that the print file and the
+    // shop preview actually use, and the master it was cut from.
+    defineField({
+      name: 'printCrop',
+      type: 'object',
+      hidden: true,
+      readOnly: true,
+      fields: [
+        defineField({ name: 'position', type: 'number' }),
+        defineField({ name: 'source', type: 'string', description: 'Asset id of the print master this was cut from' }),
+        defineField({
+          name: 'rect',
+          type: 'object',
+          fields: ['left', 'top', 'width', 'height'].map(name => defineField({ name, type: 'number' })),
+        }),
+        defineField({ name: 'file', type: 'file' }),
+      ],
     }),
     defineField({
       name: 'mockupImages',

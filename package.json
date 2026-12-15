@@ -9,7 +9,8 @@
     "lint": "next lint",
     "test": "jest --passWithNoTests",
     "setup-pricing": "node scripts/setup-print-pricing.mjs",
-    "check-prodigi": "tsx scripts/check-prodigi-catalog.ts"
+    "check-prodigi": "tsx scripts/check-prodigi-catalog.ts",
+    "apply-crops": "tsx scripts/apply-print-crops.ts"
   },
   "dependencies": {
     "@sanity/image-url": "^2.1.1",
@@ -36,6 +37,7 @@
     "eslint-config-next": "16.2.7",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
     "typescript": "^5"
