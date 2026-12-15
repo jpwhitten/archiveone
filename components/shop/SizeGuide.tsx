@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import type { SizeFamily } from '@/lib/print-options'
 
 // Visual size comparison. Nested, bottom-left aligned rectangles drawn to a
@@ -37,13 +40,20 @@ const HUMAN_CM = 170
 const PX_PER_MM = 280 / 841 // fixed: A1's 841mm height = 280px
 const humanH = HUMAN_CM * 10 * PX_PER_MM
 
+const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
+
 interface Props {
-  family?: SizeFamily
+  /** The families the photo is sold in; the first is drawn first. */
+  families?: SizeFamily[]
   /** Sizes this photo is sold in. Others are left out of the guide. Omit to show them all. */
   available?: string[]
 }
 
-export default function SizeGuide({ family: familyName = 'a', available }: Props) {
+export default function SizeGuide({ families = ['a'], available }: Props) {
+  // Two nested sets of near-equal sizes (A2 and 40×60) would print over each other, so a
+  // photo sold in more than one family shows one at a time.
+  const [shown, setShown] = useState(families[0])
+  const familyName = families.includes(shown) ? shown : families[0]
   const family = FAMILIES[familyName]
   const offered = available ? family.filter(s => available.includes(s.name)) : family
   const sizes = offered.length > 0 ? offered : family
@@ -52,6 +62,21 @@ export default function SizeGuide({ family: familyName = 'a', available }: Props
 
   return (
     <div className="bg-mist p-6">
+      {families.length > 1 && (
+        <div className="flex gap-4 mb-6 text-xs font-mono" role="group" aria-label="Size family">
+          {families.map(f => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setShown(f)}
+              aria-pressed={f === familyName}
+              className={`pb-1 border-b transition-colors ${f === familyName ? 'border-ink text-ink' : 'border-transparent text-ink/60 hover:text-ink'}`}
+            >
+              {FAMILY_NAME[f]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-end justify-center gap-8" style={{ height: humanH + 24 }}>
         {/* Human silhouette for scale */}
         <div className="flex flex-col items-center justify-end h-full">

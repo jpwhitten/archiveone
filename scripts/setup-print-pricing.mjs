@@ -92,16 +92,15 @@ async function pricePhoto(slug, { markForSale }) {
   // The photo's shape picks the size family: square, 3:2 (either way up), or A-series for the rest.
   const long = photo.aspectRatio == null ? null : Math.max(photo.aspectRatio, 1 / photo.aspectRatio)
   const format = long == null ? 'A-series' : long <= 1.06 ? 'square' : Math.abs(long - 1.5) <= 0.03 ? '3:2' : 'A-series'
-  // The photo's "Largest print size" in the Studio caps which sizes are priced.
-  const allSizes = format === 'square' ? SQUARE_SIZES : format === '3:2' ? RATIO_3_2_SIZES : SIZES
-  const sizes = sizesUpTo(allSizes, photo.maxSize)
+  // 3:2 photos are sold in 3:2 (the whole frame) and in A sizes too; 3:2 comes first, so it is
+  // what the page opens on. The photo's "Largest print size" in the Studio caps each family.
+  const families = format === 'square' ? [SQUARE_SIZES] : format === '3:2' ? [RATIO_3_2_SIZES, SIZES] : [SIZES]
+  const allSizes = families.flat()
+  const sizes = families.flatMap(family => sizesUpTo(family, photo.maxSize))
   const label = v => `${v.size} · ${(v.frame + (v.mount ? ' + mount' : '')).padEnd(15)}`
-  console.log(`Format: ${format}`)
-  console.log(
-    sizes.length < allSizes.length
-      ? `Largest print size: ${photo.maxSize} — skipping ${allSizes.slice(sizes.length).join(', ')}\n`
-      : ''
-  )
+  console.log(`Format: ${format}${format === '3:2' ? ' (also A sizes)' : ''}`)
+  const skipped = allSizes.filter(s => !sizes.includes(s))
+  console.log(skipped.length ? `Largest print size: ${photo.maxSize} — skipping ${skipped.join(', ')}\n` : '')
 
   if (dryRun) {
     for (const size of sizes) {

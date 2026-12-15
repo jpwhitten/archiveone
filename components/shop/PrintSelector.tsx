@@ -10,11 +10,23 @@ import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
 import { mountImageLabel, mountedFrameLabel } from '@/lib/mount'
-import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, sizeFamily } from '@/lib/print-options'
+import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, familiesOf, sizeFamily, type SizeFamily } from '@/lib/print-options'
+import { cropAxis, cropLoss, sheetRatio, usesCrop } from '@/lib/print-crop'
 import type { Photo } from '@/lib/types'
 
 interface Props {
   photo: Photo
+}
+
+const FAMILY_NAME: Record<SizeFamily, string> = { a: 'A sizes', square: 'Square', '3:2': '3:2' }
+
+/** "3:2 · the whole photo" or "A sizes · about 6% trimmed top and bottom". */
+function familyCaption(family: SizeFamily, imageRatio?: number) {
+  const sheet = imageRatio ? sheetRatio(imageRatio, family) : undefined
+  const loss = imageRatio && sheet ? cropLoss(imageRatio, sheet) : 0
+  if (!imageRatio || !sheet || loss < 0.01) return `${FAMILY_NAME[family]} · the whole photo`
+  const edges = cropAxis(imageRatio, sheet) === 'x' ? 'at the sides' : 'top and bottom'
+  return `${FAMILY_NAME[family]} · about ${Math.round(loss * 100)}% trimmed ${edges}`
 }
 
 export default function PrintSelector({ photo }: Props) {
@@ -25,7 +37,13 @@ export default function PrintSelector({ photo }: Props) {
   const isSoldOut = photo.editionSize != null && photo.editionSold >= photo.editionSize
   const inCart = items.some(i => cartItemKey(i) === cartItemKey({ photoId: photo._id, size, frame, mount }))
 
+  const sizes = photo.variants?.map(v => v.size)
+  const trim = usesCrop(size, photo.imageAspectRatio, sizes) ? photo.printTrim : undefined
   const availableSizes = SIZES.filter(s => photo.variants?.some(v => v.size === s))
+  // A photo sold in more than one family (a 3:2 photo in 3:2 and A sizes) shows each as its own row.
+  const sizeGroups = familiesOf(sizes)
+    .map(family => ({ family, sizes: availableSizes.filter(s => sizeFamily(s) === family) }))
+    .filter(group => group.sizes.length > 0)
   const availableFrames = FRAMES.filter(f => photo.variants?.some(v => v.size === size && v.frame === f))
 
   // On small screens the Add to cart button starts well below the first screen, so until it
@@ -76,22 +94,31 @@ export default function PrintSelector({ photo }: Props) {
     <div ref={options} className="scroll-mt-24 space-y-8">
       {/* On small screens this preview lives in the picture area at the top of the page. */}
       <div className="hidden md:block">
-        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={photo.printTrim} />
+        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} />
       </div>
 
       <div>
         <p className="text-xs font-mono tracking-widest uppercase text-ink/60 mb-3">Size</p>
-        <div className="flex gap-2 flex-wrap">
-          {availableSizes.map(s => (
-            <button
-              key={s}
-              onClick={() => setSize(s)}
-              className={`px-4 py-2 text-sm font-mono border transition-colors ${
-                size === s ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
-              }`}
-            >
-              {s}
-            </button>
+        <div className="space-y-4">
+          {sizeGroups.map(group => (
+            <div key={group.family}>
+              {sizeGroups.length > 1 && (
+                <p className="text-xs font-mono text-ink/60 mb-2">{familyCaption(group.family, photo.imageAspectRatio)}</p>
+              )}
+              <div className="flex gap-2 flex-wrap">
+                {group.sizes.map(s => (
+                  <button
+                    key={s}
+                    onClick={() => setSize(s)}
+                    className={`px-4 py-2 text-sm font-mono border transition-colors ${
+                      size === s ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:border-ink'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </div>

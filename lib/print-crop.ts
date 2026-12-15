@@ -8,7 +8,7 @@
 //
 // Ratios are width / height. Rectangles are fractions of the whole photo.
 
-import { FAMILY_RATIO, type SizeFamily } from './print-options'
+import { FAMILY_RATIO, familiesOf, sizeFamily, type SizeFamily } from './print-options'
 
 export interface CropRect {
   left: number
@@ -30,6 +30,22 @@ const SAME_SHAPE = 0.025
 export function sheetRatio(imageRatio: number, family: SizeFamily): number {
   const long = FAMILY_RATIO[family]
   return imageRatio > 1 ? long : 1 / long
+}
+
+/**
+ * The family a photo's crop is cut for. A photo sold in more than one family (a 3:2 photo in
+ * 3:2 and A sizes) has one crop file, so it serves the family that cuts the photo: the first
+ * whose paper is a different shape. A photo whose every family fits it keeps its first family.
+ */
+export function cropFamily(imageRatio: number | undefined | null, sizes: (string | undefined | null)[] | undefined): SizeFamily {
+  const families = familiesOf(sizes)
+  if (!imageRatio) return families[0]
+  return families.find(f => cropAxis(imageRatio, sheetRatio(imageRatio, f))) ?? families[0]
+}
+
+/** Whether a print of `size` uses the photo's moved crop. Sizes of another family print the whole master. */
+export function usesCrop(size: string, imageRatio: number | undefined | null, sizes: (string | undefined | null)[] | undefined): boolean {
+  return sizeFamily(size) === cropFamily(imageRatio, sizes)
 }
 
 /** Which edges the paper cuts: 'x' the sides, 'y' the top and bottom, null neither. */

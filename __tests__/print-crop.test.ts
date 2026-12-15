@@ -1,4 +1,4 @@
-import { cropAxis, cropLoss, isFullRect, sheetRatio, sheetWindow, trimFor, visibleRect, FULL_RECT } from '@/lib/print-crop'
+import { cropAxis, cropFamily, cropLoss, isFullRect, sheetRatio, sheetWindow, trimFor, usesCrop, visibleRect, FULL_RECT } from '@/lib/print-crop'
 
 const A = Math.SQRT1_2 // portrait A-series paper
 
@@ -124,5 +124,23 @@ describe('visibleRect', () => {
       expect((ratio * v.width) / v.height).toBeCloseTo(opening, 9)
       expect(centreY(v)).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('photos sold in more than one family', () => {
+  const both = ['20×30', '20×30', '30×45', 'A4', 'A3']
+
+  it('cuts the crop for the family that trims the photo', () => {
+    expect(cropFamily(2 / 3, both)).toBe('a') // a 3:2 photo: 3:2 fits, A sizes trim
+    expect(cropFamily(1.5, both)).toBe('a')
+    expect(cropFamily(0.8, ['A4', 'A3'])).toBe('a')
+    expect(cropFamily(1.5, ['20×30'])).toBe('3:2') // nothing to cut: keeps its only family
+    expect(cropFamily(undefined, both)).toBe('3:2')
+  })
+
+  it('prints 3:2 sizes from the whole master and A sizes from the crop', () => {
+    expect(usesCrop('20×30', 2 / 3, both)).toBe(false)
+    expect(usesCrop('A3', 2 / 3, both)).toBe(true)
+    expect(usesCrop('A3', 0.8, ['A4', 'A3'])).toBe(true)
   })
 })

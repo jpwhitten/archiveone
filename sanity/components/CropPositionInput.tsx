@@ -3,8 +3,7 @@
 import { set, unset, useFormValue, type NumberInputProps } from 'sanity'
 import { createImageUrlBuilder } from '@sanity/image-url'
 import CropPositionControl from './CropPositionControl'
-import { CENTRED, sheetRatio } from '../../lib/print-crop'
-import { familyOf } from '../../lib/print-options'
+import { CENTRED, cropFamily, sheetRatio } from '../../lib/print-crop'
 import { SANITY_DATASET, SANITY_PROJECT_ID } from '../../lib/sanity/config'
 
 const builder = createImageUrlBuilder({ projectId: SANITY_PROJECT_ID, dataset: SANITY_DATASET })
@@ -28,7 +27,8 @@ export default function CropPositionInput(props: NumberInputProps) {
 
   const ref = image?.asset?._ref
   const imageRatio = ratioFromRef(ref)
-  const family = familyOf(variants?.map(v => v.size))
+  // A 3:2 photo also sold in A sizes: the crop is for the A sizes, the 3:2 prints are uncut.
+  const family = cropFamily(imageRatio, variants?.map(v => v.size))
   const masterRef = printFile?.asset?._ref
 
   const wanted = props.value ?? CENTRED
