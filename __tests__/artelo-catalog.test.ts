@@ -28,6 +28,7 @@ test('arteloSpecFor returns the full enum spec for a valid size+frame', () => {
     size: 'x11dot7x16dot5',
     frameColor: 'BlackOak',
     paperType: ARTELO_PAPER,
+    includeMats: false,
   })
 })
 
@@ -44,6 +45,7 @@ test('square sizes map to Artelo square codes', () => {
     size: 'x12x12',
     frameColor: 'NaturalOak',
     paperType: ARTELO_PAPER,
+    includeMats: false,
   })
 })
 
