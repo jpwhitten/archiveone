@@ -12,8 +12,23 @@ import { DELIVERY_ESTIMATE } from '@/lib/site'
 import { formatPrice } from '@/lib/price'
 import LocalPrice from './LocalPrice'
 import { PAPER_CM, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
-import { resolveChoice } from '@/lib/print-choice'
-import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, familiesOf, sizeFamily, type FrameStyle, type PrintSize, type SizeFamily } from '@/lib/print-options'
+import { frameAt, resolveChoice } from '@/lib/print-choice'
+import {
+  FRAME_KINDS,
+  FRAME_KIND_NAME,
+  PRINT_SIZES as SIZES,
+  familiesOf,
+  frameColour,
+  frameKind,
+  frameStyleFor,
+  sizeFamily,
+  type FrameColour,
+  type FrameKind,
+  type FrameStyle,
+  type PrintSize,
+  type SizeFamily,
+} from '@/lib/print-options'
+import type { DeliveryRegion } from '@/lib/delivery-region'
 import { cropAxis, cropLoss, sheetRatio, usesCrop } from '@/lib/print-crop'
 import type { Photo } from '@/lib/types'
 
@@ -81,17 +96,45 @@ function Option({
 }
 
 // Matches the mouldings drawn in FramePreview.
-const SWATCH: Record<Exclude<FrameStyle, 'Unframed'>, string> = { Black: '#1f1f1f', White: '#ffffff', Natural: '#d7ba8a' }
+const COLOURS: FrameColour[] = ['Black', 'White', 'Natural', 'Silver', 'Gold']
+const SWATCH: Record<FrameColour, string> = {
+  Black: '#1f1f1f',
+  White: '#ffffff',
+  Natural: '#d7ba8a',
+  Silver: 'linear-gradient(135deg, #eef0f1, #a3a7ab)',
+  Gold: 'linear-gradient(135deg, #f1dfa6, #b08d47)',
+}
 
-function Swatch({ frame }: { frame: FrameStyle }) {
-  if (frame === 'Unframed') {
+function Swatch({ colour }: { colour: FrameColour | null }) {
+  if (!colour) {
     return <span aria-hidden className="size-3 shrink-0 border border-dashed border-current opacity-60" />
   }
-  return <span aria-hidden className="size-3 shrink-0 border border-ink/30" style={{ backgroundColor: SWATCH[frame] }} />
+  return <span aria-hidden className="size-3 shrink-0 border border-ink/30" style={{ background: SWATCH[colour] }} />
+}
+
+/** What a kind of frame is, as made for the visitor's region. */
+const FRAME_DESCRIPTION: Record<Exclude<FrameKind, 'unframed'>, Record<DeliveryRegion, string>> = {
+  classic: { world: 'wood frame', na: 'wood frame' },
+  gallery: { world: 'box frame', na: 'oak frame, real glass' },
+  metal: { world: 'aluminium frame', na: 'aluminium frame' },
+}
+
+/** The note under the frame options: what is shown, sized as made for the visitor's region. */
+function frameNote(kind: Exclude<FrameKind, 'unframed'>, region: DeliveryRegion): string {
+  if (kind === 'metal') return 'Slim aluminium, 1.1 cm wide. Made in the US, for delivery to North America only.'
+  if (kind === 'gallery') {
+    return region === 'na'
+      ? 'Shown as made for North America: solid oak, 1.8 cm wide and 2.6 cm deep, with real glass.'
+      : 'Shown as made for delivery outside North America: a deep box frame, 2 cm wide and 3.3 cm off the wall.'
+  }
+  return region === 'na'
+    ? 'Shown as made for North America: a slim 1.4 cm frame.'
+    : 'Shown as made for delivery outside North America: a 2 cm frame.'
 }
 
 export default function PrintSelector({ photo }: Props) {
-  const { size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
+  // `variants` holds only what can be delivered to the visitor's region (metal is North America's).
+  const { variants, size, frame, mount, variant, mountedVariant, mountExtra, setSize, setFrame, setWantsMount } = usePrintChoice()
   const { addItem, openCart, items } = useCart()
   const region = useDeliveryRegion()
 
@@ -100,22 +143,29 @@ export default function PrintSelector({ photo }: Props) {
 
   const sizes = photo.variants?.map(v => v.size)
   const trim = usesCrop(size, photo.imageAspectRatio, sizes) ? photo.printTrim : undefined
-  const availableSizes = SIZES.filter(s => photo.variants?.some(v => v.size === s))
+  const availableSizes = SIZES.filter(s => variants.some(v => v.size === s))
   // A photo sold in more than one family (a 3:2 photo in 3:2 and A sizes) shows each as its own row.
   const sizeGroups = familiesOf(sizes)
     .map(family => ({ family, sizes: availableSizes.filter(s => sizeFamily(s) === family) }))
     .filter(group => group.sizes.length > 0)
-  const availableFrames = FRAMES.filter(f => photo.variants?.some(v => v.size === size && v.frame === f))
+  // The frame is picked as a kind, then a colour; both offer only what is sold at this size here.
+  const atSize = variants.filter(v => v.size === size)
+  const kind = frameKind(frame)
+  const colour = frameColour(frame)
+  const kinds = FRAME_KINDS.filter(k => atSize.some(v => frameKind(v.frame) === k))
+  const colours = COLOURS.filter(c => atSize.some(v => frameKind(v.frame) === kind && frameColour(v.frame) === c))
+  // A kind keeps the colour already chosen where it has it, else its first.
+  const frameOfKind = (k: FrameKind) => {
+    const same = frameStyleFor(k, colour)
+    return same && atSize.some(v => v.frame === same) ? same : atSize.find(v => frameKind(v.frame) === k)?.frame
+  }
 
   // What each option would cost, so the price can be read before anything is picked.
   // A size shows the full price with the frame and mount chosen (or unframed, where that
   // frame is not made at the size); a frame shows what it adds to the unframed print.
   const plainPrice = (s: PrintSize, f: FrameStyle) =>
-    photo.variants?.find(v => v.size === s && v.frame === f && !v.mount)?.price
-  const sizePrice = (s: PrintSize) => {
-    const f = photo.variants?.some(v => v.size === s && v.frame === frame) ? frame : 'Unframed'
-    return resolveChoice(photo.variants, s, f, mount).variant?.price
-  }
+    variants.find(v => v.size === s && v.frame === f && !v.mount)?.price
+  const sizePrice = (s: PrintSize) => resolveChoice(variants, s, frameAt(variants, s, frame), mount).variant?.price
   const frameExtra = (f: FrameStyle) => {
     const framed = plainPrice(size, f)
     const unframed = plainPrice(size, 'Unframed')
@@ -214,32 +264,48 @@ export default function PrintSelector({ photo }: Props) {
       </div>
 
       <div role="group" aria-labelledby="frame-heading">
-        <OptionHeading id="frame-heading" label="Frame" value={frame === 'Unframed' ? 'Unframed print' : `${frame} wood frame`} />
+        <OptionHeading
+          id="frame-heading"
+          label="Frame"
+          value={kind === 'unframed' ? 'Unframed print' : `${colour} ${FRAME_DESCRIPTION[kind][region]}`}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {availableFrames.map(f => {
-            const extra = frameExtra(f)
+          {kinds.map(k => {
+            const f = frameOfKind(k)
+            const extra = f ? frameExtra(f) : undefined
             return (
               <Option
-                key={f}
-                selected={frame === f}
-                onSelect={() => setFrame(f)}
-                detail={f === 'Unframed' ? 'Print only' : extra != null ? `+${pounds(extra)}` : undefined}
+                key={k}
+                selected={kind === k}
+                onSelect={() => f && setFrame(f)}
+                detail={k === 'unframed' ? 'Print only' : extra != null ? `+${pounds(extra)}` : undefined}
               >
-                <span className="inline-flex items-center gap-2">
-                  <Swatch frame={f} />
-                  {f}
-                </span>
+                {FRAME_KIND_NAME[k]}
               </Option>
             )
           })}
         </div>
+        {kind !== 'unframed' && colours.length > 0 && (
+          <div role="group" aria-label="Frame colour" className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {colours.map(c => {
+              const f = frameStyleFor(kind, c)
+              const extra = f ? frameExtra(f) : undefined
+              return (
+                <Option key={c} selected={colour === c} onSelect={() => f && setFrame(f)} detail={extra != null ? `+${pounds(extra)}` : undefined}>
+                  <span className="inline-flex items-center gap-2">
+                    <Swatch colour={c} />
+                    {c}
+                  </span>
+                </Option>
+              )
+            })}
+          </div>
+        )}
         {/* Frames are made near the customer, and North America's maker uses a slimmer moulding.
             The region is a guess from the visitor's location, so it can be changed here or in the footer. */}
-        {frame !== 'Unframed' && (
+        {kind !== 'unframed' && (
           <p className="text-xs font-mono text-ink/60 mt-3 leading-relaxed">
-            {region === 'na'
-              ? 'Shown as made for North America: a slim 1.4 cm frame.'
-              : 'Shown as made for delivery outside North America: a 2 cm frame.'}{' '}
+            {frameNote(kind, region)}{' '}
             <button
               type="button"
               onClick={() => setDeliveryRegion(region === 'na' ? 'world' : 'na')}

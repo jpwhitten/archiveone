@@ -52,3 +52,17 @@ test('a mounted 3:2 print goes in the bigger frame with a 3:2 opening, and 30×4
   expect(prodigiSpecFor('50×75', 'White', true)?.sku).toBe('GLOBAL-CFPM-A1')
   expect(prodigiSpecFor('30×45', 'Black', true)).toBeNull()
 })
+
+test('gallery frames map to the box frame, with and without a mount', () => {
+  expect(prodigiSpecFor('A3', 'Gallery Black')).toEqual({ sku: 'GLOBAL-BOX-A3', attributes: { color: 'black' } })
+  expect(prodigiSpecFor('A2', 'Gallery Natural', true)).toEqual({
+    sku: 'GLOBAL-BOXM-A2',
+    attributes: { color: 'natural', mountColor: 'Snow white' },
+  })
+  expect(prodigiSpecFor('40×60', 'Gallery White', true)?.sku).toBe('GLOBAL-BOXM-20X28')
+  expect(prodigiSpecFor('50×50', 'Gallery White')?.sku).toBe('GLOBAL-BOX-20X20')
+})
+
+test('Prodigi makes no metal frames', () => {
+  expect(prodigiSpecFor('40×60', 'Metal Silver')).toBeNull()
+})

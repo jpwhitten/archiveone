@@ -1,5 +1,5 @@
 import type { PrintVariant } from '@/lib/types'
-import { sizeFamily } from '@/lib/print-options'
+import { frameColour, frameKind, sizeFamily } from '@/lib/print-options'
 
 // Prodigi specifies a product by a SKU plus per-item attributes (e.g. frame colour).
 // All 32 size/frame combinations below were checked against Prodigi's live catalogue on
@@ -15,6 +15,11 @@ export const PRODIGI_FRAME_PRODUCT = 'GLOBAL-CFP'
 // offers in one colour. The image prints smaller inside it (see lib/mount.ts).
 export const PRODIGI_MOUNTED_FRAME_PRODUCT = 'GLOBAL-CFPM'
 export const PRODIGI_MOUNT_COLOR = 'Snow white'
+// Gallery: the box frame, a deeper moulding (20 mm face, 33 mm off the wall) in the same three
+// colours, sizes, paper and mount. Made locally in the UK, EU, US and Australia.
+export const PRODIGI_BOX_PRODUCT = 'GLOBAL-BOX'
+export const PRODIGI_MOUNTED_BOX_PRODUCT = 'GLOBAL-BOXM'
+// Metal frames are Artelo's alone: Prodigi's aluminium frame comes in none of our sizes.
 
 // Our size → Prodigi size code. Prodigi names its 20/30/40/50 cm squares by their inch size.
 export const PRODIGI_SIZE: Record<PrintVariant['size'], string> = {
@@ -42,8 +47,8 @@ export const PRODIGI_MOUNTED_SIZE: Partial<Record<PrintVariant['size'], string>>
   '50×75': 'A1', // 59.4×84.1 cm frame, 49×73 cm opening
 }
 
-// Our frame label → Prodigi `color` attribute. Unframed has no frame product.
-export const PRODIGI_FRAME_COLOR: Record<Exclude<PrintVariant['frame'], 'Unframed'>, string> = {
+// Our frame colour → Prodigi `color` attribute, for the classic and box frames.
+export const PRODIGI_FRAME_COLOR: Partial<Record<string, string>> = {
   Black: 'black',
   White: 'white',
   Natural: 'natural',
@@ -69,16 +74,19 @@ export function prodigiSpecFor(
     // A mount only exists inside a frame.
     return mount ? null : { sku: `${PRODIGI_PRINT_PRODUCT}-${sizeCode}`, attributes: {} }
   }
-  const color = PRODIGI_FRAME_COLOR[frame]
+  const kind = frameKind(frame)
+  if (kind === 'metal') return null
+  const color = PRODIGI_FRAME_COLOR[frameColour(frame) ?? '']
   if (!color) return null
+  const gallery = kind === 'gallery'
   if (mount) {
     // 3:2 sizes mount in their own bigger frame; the others in a frame of the same size.
     const mountedSize = sizeFamily(size) === '3:2' ? PRODIGI_MOUNTED_SIZE[size] : sizeCode
     if (!mountedSize) return null
     return {
-      sku: `${PRODIGI_MOUNTED_FRAME_PRODUCT}-${mountedSize}`,
+      sku: `${gallery ? PRODIGI_MOUNTED_BOX_PRODUCT : PRODIGI_MOUNTED_FRAME_PRODUCT}-${mountedSize}`,
       attributes: { color, mountColor: PRODIGI_MOUNT_COLOR },
     }
   }
-  return { sku: `${PRODIGI_FRAME_PRODUCT}-${sizeCode}`, attributes: { color } }
+  return { sku: `${gallery ? PRODIGI_BOX_PRODUCT : PRODIGI_FRAME_PRODUCT}-${sizeCode}`, attributes: { color } }
 }

@@ -1,10 +1,14 @@
 'use client'
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { resolveChoice, type ResolvedChoice } from '@/lib/print-choice'
+import { createContext, useContext, useMemo, useState } from 'react'
+import { frameAt, resolveChoice, type ResolvedChoice } from '@/lib/print-choice'
+import { availableIn } from '@/lib/frame-availability'
+import { useDeliveryRegion } from './useDeliveryRegion'
 import type { Photo, PrintVariant } from '@/lib/types'
 
 interface PrintChoice extends ResolvedChoice {
+  /** The photo's variants that can be delivered to the visitor's region. */
+  variants: PrintVariant[]
   size: PrintVariant['size']
   frame: PrintVariant['frame']
   setSize: (size: PrintVariant['size']) => void
@@ -17,23 +21,19 @@ const PrintChoiceContext = createContext<PrintChoice | null>(null)
 // The size, frame and mount picked on a print's page. Shared so the pictures of the print
 // and the buttons that choose it can sit in different parts of the page and stay in step.
 export function PrintChoiceProvider({ photo, children }: { photo: Pick<Photo, 'variants'>; children: React.ReactNode }) {
-  const [size, setChosenSize] = useState<PrintVariant['size']>(photo.variants?.[0]?.size ?? 'A4')
-  const [frame, setFrame] = useState<PrintVariant['frame']>('Unframed')
+  const [size, setSize] = useState<PrintVariant['size']>(photo.variants?.[0]?.size ?? 'A4')
+  const [wantedFrame, setFrame] = useState<PrintVariant['frame']>('Unframed')
   const [wantsMount, setWantsMount] = useState(false)
+  // Some frames are made for one region only (metal for North America), so the page offers
+  // what can be delivered where the visitor says they are, and follows them if they change it.
+  const region = useDeliveryRegion()
 
-  // A frame not made at the new size would leave nothing to buy, so it falls back to unframed.
-  const setSize = useCallback(
-    (next: PrintVariant['size']) => {
-      setChosenSize(next)
-      setFrame(current => (photo.variants?.some(v => v.size === next && v.frame === current) ? current : 'Unframed'))
-    },
-    [photo.variants]
-  )
-
-  const value = useMemo(
-    () => ({ size, frame, setSize, setFrame, setWantsMount, ...resolveChoice(photo.variants, size, frame, wantsMount) }),
-    [photo.variants, size, frame, wantsMount, setSize]
-  )
+  const value = useMemo(() => {
+    const variants = photo.variants?.filter(v => availableIn(v, region)) ?? []
+    // What was picked, or the nearest frame sold at this size and in this region.
+    const frame = frameAt(variants, size, wantedFrame)
+    return { variants, size, frame, setSize, setFrame, setWantsMount, ...resolveChoice(variants, size, frame, wantsMount) }
+  }, [photo.variants, region, size, wantedFrame, wantsMount])
 
   return <PrintChoiceContext.Provider value={value}>{children}</PrintChoiceContext.Provider>
 }

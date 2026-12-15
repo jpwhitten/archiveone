@@ -19,6 +19,7 @@
 
 import { readFileSync } from 'node:fs'
 import { prodigiSpecFor } from '../lib/fulfillment/prodigi-catalog'
+import { availableIn } from '../lib/frame-availability'
 import { prodigiBaseUrl, prodigiIsSandbox, prodigiShippingMethod } from '../lib/fulfillment/prodigi'
 import type { PrintVariant } from '../lib/types'
 import { RATIO_3_2_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
@@ -79,7 +80,10 @@ async function main() {
   console.log(`\nProdigi ${prodigiIsSandbox() ? 'SANDBOX' : 'LIVE'} · quoting ${method} delivery to ${country}\n`)
 
   interface Sold { size: PrintVariant['size']; frame: PrintVariant['frame']; mount: boolean; price: number }
-  const sold = [...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].flatMap(size => variantsFor(size)) as Sold[]
+  // Only what Prodigi makes: metal frames are Artelo's, for North America.
+  const sold = ([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES].flatMap(size => variantsFor(size)) as Sold[]).filter(v =>
+    availableIn(v, 'world')
+  )
 
   // 1. Catalogue: one lookup per distinct SKU.
   const products = new Map<string, Product | null>()

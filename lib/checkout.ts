@@ -32,7 +32,7 @@ export interface PhotoForCheckout {
   editionSize?: number | null
   editionSold?: number | null
   maxSize?: string | null
-  variants?: { stripePriceId?: string; size: string; price: number }[] | null
+  variants?: { stripePriceId?: string; size: string; frame?: string; mount?: boolean; price: number }[] | null
 }
 
 export type CheckoutProblem =

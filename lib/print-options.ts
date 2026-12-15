@@ -11,12 +11,52 @@ export const RATIO_3_2_SIZES = ['20×30', '30×45', '40×60', '50×75'] as const
 export const SIZE_FAMILIES = [A_SIZES, SQUARE_SIZES, RATIO_3_2_SIZES] as const
 
 export const PRINT_SIZES = [...A_SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES] as const
-export const FRAME_STYLES = ['Unframed', 'Black', 'White', 'Natural'] as const
+// A frame is a kind and a colour. Classic frames keep their plain colour names, which every
+// existing price, basket and order uses. Gallery is a deeper frame (Prodigi's box frame; in North
+// America, Artelo's premium oak with real glass). Metal is Artelo's aluminium, made only in the US.
+export const FRAME_STYLES = [
+  'Unframed',
+  'Black',
+  'White',
+  'Natural',
+  'Gallery Black',
+  'Gallery White',
+  'Gallery Natural',
+  'Metal Black',
+  'Metal White',
+  'Metal Silver',
+  'Metal Gold',
+] as const
 
 export type PrintSize = (typeof PRINT_SIZES)[number]
 export type FrameStyle = (typeof FRAME_STYLES)[number]
 
 export type SizeFamily = 'a' | 'square' | '3:2'
+
+export type FrameKind = 'unframed' | 'classic' | 'gallery' | 'metal'
+export type FrameColour = 'Black' | 'White' | 'Natural' | 'Silver' | 'Gold'
+export const FRAME_KINDS: FrameKind[] = ['unframed', 'classic', 'gallery', 'metal']
+export const FRAME_KIND_NAME: Record<FrameKind, string> = { unframed: 'Unframed', classic: 'Classic', gallery: 'Gallery', metal: 'Metal' }
+
+/** Which kind of frame a frame style is. */
+export function frameKind(frame: string): FrameKind {
+  if (frame === 'Unframed') return 'unframed'
+  if (frame.startsWith('Gallery ')) return 'gallery'
+  if (frame.startsWith('Metal ')) return 'metal'
+  return 'classic'
+}
+
+/** A frame style's colour, or null when unframed. */
+export function frameColour(frame: string): FrameColour | null {
+  if (frame === 'Unframed') return null
+  return frame.split(' ').pop() as FrameColour
+}
+
+/** The frame style for a kind and colour, if one exists. */
+export function frameStyleFor(kind: FrameKind, colour: FrameColour | null): FrameStyle | undefined {
+  const name = kind === 'unframed' ? 'Unframed' : kind === 'classic' ? colour : `${kind === 'gallery' ? 'Gallery' : 'Metal'} ${colour}`
+  return (FRAME_STYLES as readonly string[]).includes(name ?? '') ? (name as FrameStyle) : undefined
+}
 
 const FAMILY_OF: Record<SizeFamily, readonly string[]> = { a: A_SIZES, square: SQUARE_SIZES, '3:2': RATIO_3_2_SIZES }
 

@@ -5,6 +5,8 @@ import { sanityClient } from '@/lib/sanity/client'
 import { isSoldOut } from '@/lib/sold-out'
 import { SHIPPING_COUNTRY_CODES } from '@/lib/shipping-countries'
 import { checkBasket, parseCheckoutRequest, type PhotoForCheckout } from '@/lib/checkout'
+import { allowedCountries } from '@/lib/frame-availability'
+import type { PrintVariant } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +32,7 @@ export async function POST(req: Request) {
   const photos = await sanityClient.fetch<PhotoForCheckout[]>(
     groq`*[_type == "photo" && _id in $ids]{
       _id, title, forSale, editionSize, editionSold, maxSize,
-      variants[]{ stripePriceId, size, price }
+      variants[]{ stripePriceId, size, frame, mount, price }
     }`,
     { ids: [...new Set(request.lines.map(l => l.photoId))] }
   )
@@ -43,6 +45,20 @@ export async function POST(req: Request) {
     )
   }
 
+  // Metal frames are made only in the US, so a basket holding one can only be delivered to North
+  // America; anything made only elsewhere keeps the basket out of it. Read from Sanity, not the browser.
+  const bought = request.lines.flatMap(line => {
+    const variant = photos.find(p => p._id === line.photoId)?.variants?.find(v => v.stripePriceId === line.stripePriceId)
+    return variant?.frame ? [variant as Pick<PrintVariant, 'size' | 'frame' | 'mount'>] : []
+  })
+  const countries = allowedCountries(bought, SHIPPING_COUNTRY_CODES)
+  if (!countries || countries.length === 0) {
+    return NextResponse.json(
+      { error: 'Metal frames can only be delivered to the US, Canada and Mexico, and something else in your cart cannot. Please check them out separately.' },
+      { status: 409 }
+    )
+  }
+
   const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin
   const stripe = getStripe()
   const session = await stripe.checkout.sessions.create(
@@ -50,7 +66,7 @@ export async function POST(req: Request) {
       mode: 'payment',
       line_items: request.lines.map(line => ({ price: line.stripePriceId, quantity: line.quantity })),
       shipping_address_collection: {
-        allowed_countries: SHIPPING_COUNTRY_CODES,
+        allowed_countries: countries,
       },
       // Shows Stripe's "Add promotion code" box. Off unless there are codes to enter.
       ...(process.env.STRIPE_PROMOTION_CODES === 'true' ? { allow_promotion_codes: true } : {}),
