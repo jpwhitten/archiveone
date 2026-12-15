@@ -9,6 +9,8 @@ import { usePrintChoice } from './PrintChoice'
 import { useCart } from '@/components/cart/CartContext'
 import { cartItemKey, variantLabel } from '@/lib/types'
 import { DELIVERY_ESTIMATE } from '@/lib/site'
+import { formatPrice } from '@/lib/price'
+import LocalPrice from './LocalPrice'
 import { PAPER_CM, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
 import { resolveChoice } from '@/lib/print-choice'
 import { FRAME_STYLES as FRAMES, PRINT_SIZES as SIZES, familiesOf, sizeFamily, type FrameStyle, type PrintSize, type SizeFamily } from '@/lib/print-options'
@@ -269,7 +271,10 @@ export default function PrintSelector({ photo }: Props) {
 
       <div>
         {variant && (
-          <p className="text-2xl font-mono">£{(variant.price / 100).toFixed(2)}</p>
+          <>
+            <p className="text-2xl font-mono">{formatPrice(variant.price)}</p>
+            <LocalPrice pence={variant.price} explain className="mt-1 block text-xs font-mono" />
+          </>
         )}
         <p className="text-xs font-mono text-ink/60 mt-1">
           {photo.editionSize
@@ -303,9 +308,9 @@ export default function PrintSelector({ photo }: Props) {
               type="button"
               onClick={() => options.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               className="min-w-0 flex-1 text-left"
-              aria-label={`${variantLabel({ size, frame, mount })}, £${(variant.price / 100).toFixed(2)}. Change size or frame`}
+              aria-label={`${variantLabel({ size, frame, mount })}, ${formatPrice(variant.price)}. Change size or frame`}
             >
-              <span className="block font-mono text-base leading-tight">£{(variant.price / 100).toFixed(2)}</span>
+              <span className="block font-mono text-base leading-tight">{formatPrice(variant.price)}</span>
               <span className="block truncate text-xs text-ink/60">
                 {variantLabel({ size, frame, mount })} · <span className="underline underline-offset-2">Change</span>
               </span>

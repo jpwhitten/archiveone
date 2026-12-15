@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import SiteAnalytics from '@/components/SiteAnalytics'
 import { SITE_DESCRIPTION, SITE_NAME } from '@/lib/seo'
+import { SITE_URL } from '@/lib/site'
 import './globals.css'
 
 const inter = Inter({
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     template: `%s — ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  metadataBase: new URL('https://www.archiveone.studio'),
+  metadataBase: new URL(SITE_URL),
   // The link-preview picture comes from the site layout, which can ask Sanity for one.
   openGraph: {
     title: SITE_NAME,

@@ -6,8 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "jest --passWithNoTests",
+    "typecheck": "next typegen && tsc --noEmit",
     "setup-pricing": "node scripts/setup-print-pricing.mjs",
     "check-prodigi": "tsx scripts/check-prodigi-catalog.ts",
     "apply-crops": "tsx scripts/apply-print-crops.ts"

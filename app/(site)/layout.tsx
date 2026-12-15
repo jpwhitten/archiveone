@@ -29,7 +29,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <CartDrawer />
         <div className="flex min-h-screen flex-col">
           {/* Clears the fixed header: 76px tall on small screens, 106px from md up */}
-          <main className="flex-1 pt-19 md:pt-28">
+          <main id="main" tabIndex={-1} className="flex-1 pt-19 outline-none md:pt-28">
             <PageTransition>{children}</PageTransition>
           </main>
           <Footer />

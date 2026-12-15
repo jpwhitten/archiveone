@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useCart } from '@/components/cart/CartContext'
+import { useDialog } from '@/components/ui/useDialog'
 
 const LINKS = [
   { href: '/archive', label: 'The Archive' },
@@ -25,15 +26,19 @@ function CartIcon() {
 export default function Nav() {
   const { count, openCart } = useCart()
   const [menuOpen, setMenuOpen] = useState(false)
-
-  // Lock body scroll while the mobile menu is open
-  useEffect(() => {
-    document.body.style.overflow = menuOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
-  }, [menuOpen])
+  const menu = useRef<HTMLDivElement>(null)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
+  useDialog(menuOpen, closeMenu, menu)
+  const cartLabel = `Open cart${count > 0 ? `, ${count} ${count === 1 ? 'item' : 'items'}` : ''}`
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-5 bg-paper">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-6 focus:top-2 focus:z-[70] focus:bg-ink focus:px-3 focus:py-2 focus:text-xs focus:font-mono focus:uppercase focus:tracking-widest focus:text-paper"
+      >
+        Skip to content
+      </a>
       <Link href="/" className="flex items-center" aria-label="Archive Nº1 — home">
         {/* Full logo + wordmark lockup at all sizes (smaller on mobile) */}
         <Image
@@ -42,7 +47,7 @@ export default function Nav() {
           width={800}
           height={200}
           priority
-          unoptimized
+          sizes="(min-width: 768px) 264px, 144px"
           className="h-9 md:h-[66px] w-auto"
         />
       </Link>
@@ -57,11 +62,11 @@ export default function Nav() {
         <button
           onClick={openCart}
           className="relative hover:opacity-50 transition-opacity"
-          aria-label={`Open cart${count > 0 ? `, ${count} items` : ''}`}
+          aria-label={cartLabel}
         >
           <CartIcon />
           {count > 0 && (
-            <span className="absolute -top-2 -right-2.5 text-[10px] font-mono leading-none">{count}</span>
+            <span aria-hidden="true" className="absolute -top-2 -right-2.5 text-[10px] font-mono leading-none">{count}</span>
           )}
         </button>
       </nav>
@@ -71,16 +76,18 @@ export default function Nav() {
         <button
           onClick={openCart}
           className="relative"
-          aria-label={`Open cart${count > 0 ? `, ${count} items` : ''}`}
+          aria-label={cartLabel}
         >
           <CartIcon />
           {count > 0 && (
-            <span className="absolute -top-2 -right-2.5 text-[10px] font-mono leading-none">{count}</span>
+            <span aria-hidden="true" className="absolute -top-2 -right-2.5 text-[10px] font-mono leading-none">{count}</span>
           )}
         </button>
         <button
           onClick={() => setMenuOpen(true)}
           aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
           className="flex flex-col gap-1.5 w-6"
         >
           <span className="block h-px w-full bg-ink" />
@@ -91,14 +98,21 @@ export default function Nav() {
 
       {/* Mobile menu overlay */}
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] bg-paper flex flex-col md:hidden">
+        <div
+          ref={menu}
+          id="mobile-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="fixed inset-0 z-[60] bg-paper flex flex-col md:hidden"
+        >
           <div className="flex items-center justify-between px-6 py-5">
             <Image
               src="/Archive1-logo.png"
-              alt="Archive Nº1"
+              alt=""
               width={800}
               height={200}
-              unoptimized
+              sizes="144px"
               className="h-9 w-auto"
             />
             <button

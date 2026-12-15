@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
+import SanityPicture from '@/components/ui/SanityImage'
 import { urlFor } from '@/lib/sanity/image'
 import { MOUNTED_FRAME_CM, MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel, mountedFrameLabel } from '@/lib/mount'
 import { visibleRect, type CropRect } from '@/lib/print-crop'
@@ -256,11 +257,11 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
           top: `${(-100 * shown.top) / shown.height}%`,
         }}
       >
-        <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
+        <SanityPicture src={src} alt="" fill quality={85} className="object-cover" sizes={sizes} />
       </div>
     </div>
   ) : (
-    <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
+    <SanityPicture src={src} alt="" fill quality={85} className="object-cover" sizes={sizes} />
   )
 
   // Shadows fall away from the light: a soft one from the frame standing off the wall,
@@ -420,7 +421,7 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
   const [lastShown, setLastShown] = useState(0)
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set())
   const view = fixedView ?? chosenView
-  const src = urlFor(image).width(1200).quality(90).auto('format').url()
+  const src = urlFor(image).width(1600).url()
   const region = useDeliveryRegion()
   const g = geometry(size, frame, mount, aspectRatio, region)
   const shownIndex = loaded.has(ROOMS[roomIndex].key) ? roomIndex : lastShown
