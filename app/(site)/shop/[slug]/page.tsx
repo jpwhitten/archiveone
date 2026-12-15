@@ -10,7 +10,9 @@ import ProductGallery from '@/components/shop/ProductGallery'
 import { PrintChoiceProvider } from '@/components/shop/PrintChoice'
 import { isSoldOut } from '@/lib/sold-out'
 import { familiesOf } from '@/lib/print-options'
-import { pageMetadata } from '@/lib/seo'
+import { pageMetadata, SITE_NAME } from '@/lib/seo'
+import { absoluteUrl } from '@/lib/site'
+import JsonLd from '@/components/JsonLd'
 import { formatPrice, lowestPrice } from '@/lib/price'
 import { storyExcerpt, storyParagraphs } from '@/lib/story'
 
@@ -73,30 +75,43 @@ export default async function PrintPage({ params }: Props) {
   )
 
   const from = lowestPrice(photo.variants)
+  const prices = (photo.variants ?? []).map(v => v.price).filter(p => p > 0)
+  const pageUrl = absoluteUrl(`/shop/${photo.slug.current}`)
+  const editionGone = photo.editionSize != null && photo.editionSold >= photo.editionSize
   const productJsonLd = isForSale && from != null ? {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: photo.title,
     image: urlFor(photo.image).width(1200).url(),
     description: story.join(' ') || `Fine-art print — ${photo.title}`,
-    brand: { '@type': 'Brand', name: 'Archive Nº1' },
+    brand: { '@type': 'Brand', name: SITE_NAME },
     offers: {
       '@type': 'AggregateOffer',
       priceCurrency: 'GBP',
       lowPrice: (from / 100).toFixed(2),
-      availability: 'https://schema.org/InStock',
-      url: `https://www.archiveone.studio/shop/${photo.slug.current}`,
+      highPrice: (Math.max(...prices) / 100).toFixed(2),
+      offerCount: prices.length,
+      availability: editionGone ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+      url: pageUrl,
     },
   } : null
+  const series = photo.collections?.[0]
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { name: 'Home', url: absoluteUrl('/') },
+      series
+        ? { name: series.title, url: absoluteUrl(`/archive/${series.slug.current}`) }
+        : { name: 'Shop', url: absoluteUrl('/shop') },
+      { name: photo.title, url: pageUrl },
+    ].map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, name: crumb.name, item: crumb.url })),
+  }
 
   return (
     <>
-      {productJsonLd && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-        />
-      )}
+      {productJsonLd && <JsonLd data={productJsonLd} />}
+      <JsonLd data={breadcrumbJsonLd} />
     <PrintChoiceProvider photo={photo}>
     <div className="grid grid-cols-1 md:grid-cols-2 md:min-h-[calc(100svh-7rem)]">
       <div className="flex flex-col bg-mist">
