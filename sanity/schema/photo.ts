@@ -27,7 +27,14 @@ export const photo = defineType({
       options: { hotspot: true },
       validation: Rule => Rule.required(),
     }),
-    defineField({ name: 'description', type: 'text', rows: 3 }),
+    defineField({
+      name: 'description',
+      title: 'Story',
+      type: 'text',
+      rows: 6,
+      description:
+        'A few sentences about the photograph: where it was taken, what was happening, why you kept it. Shown on its print page under "About this photograph". The opening (about 150 characters) is also the text under the link in Google and in message previews, so start with the sentence you most want read. Leave a blank line between paragraphs. Leave empty to show nothing.',
+    }),
     defineField({ name: 'location', type: 'string' }),
     defineField({
       name: 'collections',

@@ -11,6 +11,7 @@ import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
 import { findOrderBySession, upsertOrder } from '@/lib/sanity/orders'
 import { variantLabel } from '@/lib/types'
 import { orderRefFor } from '@/lib/order-ref'
+import { orderStatusUrl } from '@/lib/order-status'
 import type { FulfilmentOrder, FulfilmentLine } from '@/lib/fulfillment/types'
 
 export const dynamic = 'force-dynamic'
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
   ].filter((v): v is string => Boolean(v))
   const total = `£${((session.amount_total ?? 0) / 100).toFixed(2)}`
   const orderRef = orderRefFor(session.id ?? '')
+  const statusUrl = orderStatusUrl(session.id ?? '')
 
   const label = `font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a`
   const itemRows = fulfilItems.map(i => `
@@ -129,8 +131,9 @@ export async function POST(req: Request) {
 
     <tr><td style="padding:18px 32px 8px">
       <div style="font:15px -apple-system,Segoe UI,sans-serif;line-height:1.65;color:#444;text-align:center">
-        Your order has been received. Each print is made to order on archival fine-art paper and dispatched individually — expect a shipping notification within 3–5 business days.
+        Your order has been received. Each print is made to order on archival fine-art paper and dispatched individually — expect a shipping notification within 3–5 business days.${statusUrl ? ' You can check on your order at any time.' : ''}
       </div>
+      ${statusUrl ? `<div style="text-align:center;margin-top:22px"><a href="${statusUrl}" style="display:inline-block;border:1px solid #0a0a0a;padding:11px 26px;font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#0a0a0a;text-decoration:none">View your order</a></div>` : ''}
     </td></tr>
 
     <tr><td style="padding:28px 32px 8px">
