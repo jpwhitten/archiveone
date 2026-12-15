@@ -6,6 +6,8 @@ import { urlFor } from '@/lib/sanity/image'
 import { MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel } from '@/lib/mount'
 import { visibleRect, type CropRect } from '@/lib/print-crop'
 import { ROOMS, hangPosition, type LightFrom, type Room } from './rooms'
+import { useDeliveryRegion } from './useDeliveryRegion'
+import type { DeliveryRegion } from '@/lib/delivery-region'
 import type { SanityImage, PrintVariant } from '@/lib/types'
 
 interface Props {
@@ -31,13 +33,23 @@ const cm = (n: number) => `calc(${n} * var(--cm))`
 
 const PANEL_RATIO = 8 / 7 // width / height of the preview panel, unless the page asks for another
 
-// Prodigi's classic frame, from its product page: a 20 mm face, a 5 mm rebate that the
-// paper's edge sits under, 17 mm deep inside, standing 22 mm off the wall. Mounts are
-// 2.4 mm board, cut with a 45° bevel.
-const FACE_CM = 2
-const REBATE_CM = 0.5
-const REBATE_DEPTH_CM = 1.7
-const DEPTH_CM = 2.2
+// The moulding each supplier uses, in cm: its face, the rebate the paper's edge sits under,
+// how deep it is inside, and how far it stands off the wall.
+interface Profile {
+  face: number
+  rebate: number
+  rebateDepth: number
+  depth: number
+}
+const PROFILE: Record<DeliveryRegion, Profile> = {
+  // Prodigi's classic frame, from its product page: 20 mm face, 5 mm rebate, 17 mm deep inside,
+  // 22 mm off the wall.
+  world: { face: 2, rebate: 0.5, rebateDepth: 1.7, depth: 2.2 },
+  // Artelo's standard oak frame, from its framing page: a 14 × 16 mm profile. Its rebate is not
+  // published; it is taken to match Prodigi's.
+  na: { face: 1.4, rebate: 0.5, rebateDepth: 1.1, depth: 1.6 },
+}
+// Mounts are 2.4 mm board, cut with a 45° bevel.
 const BEVEL_CM = 0.24
 
 const SIZE_LABEL: Record<PrintVariant['size'], string> = {
@@ -128,7 +140,7 @@ function mitre(side: Side, width: string): React.CSSProperties {
   }[side]
 }
 
-function mouldingStyle(colour: FrameColour, side: Side, light: Light): React.CSSProperties {
+function mouldingStyle(colour: FrameColour, side: Side, light: Light, face: number): React.CSSProperties {
   const lit = facing(side, light)
   const [outer, inner] = MOULDING[colour][lit]
   const across = { top: '180deg', right: '270deg', bottom: '0deg', left: '90deg' }[side]
@@ -154,7 +166,7 @@ function mouldingStyle(colour: FrameColour, side: Side, light: Light): React.CSS
     }
     layers.push(GRAIN, `linear-gradient(${across}, ${outer} 0%, ${inner} 88%)`)
   }
-  return { position: 'absolute', background: layers.join(', '), ...mitre(side, cm(FACE_CM)) }
+  return { position: 'absolute', background: layers.join(', '), ...mitre(side, cm(face)) }
 }
 
 /** The bevelled edge of the mount's window: white board core, lit or shaded by side. */
@@ -174,9 +186,16 @@ interface Geometry {
   windowH: number
   framed: boolean
   mounted: boolean
+  profile: Profile
 }
 
-function geometry(size: PrintVariant['size'], frame: PrintVariant['frame'], mount: boolean, aspectRatio?: number): Geometry {
+function geometry(
+  size: PrintVariant['size'],
+  frame: PrintVariant['frame'],
+  mount: boolean,
+  aspectRatio: number | undefined,
+  profile: Profile
+): Geometry {
   const paper = PAPER_CM[size]
   // The print fills the paper, so the preview takes the paper's shape (cropping the photo
   // exactly as the print will be) and turns the paper to match a landscape photo.
@@ -185,18 +204,19 @@ function geometry(size: PrintVariant['size'], frame: PrintVariant['frame'], moun
   const sheetH = landscape ? paper.w : paper.h
   const framed = frame !== 'Unframed'
   const mounted = framed && mount
-  const apertureW = sheetW - 2 * REBATE_CM
-  const apertureH = sheetH - 2 * REBATE_CM
+  const apertureW = sheetW - 2 * profile.rebate
+  const apertureH = sheetH - 2 * profile.rebate
   const image = MOUNT_IMAGE_CM[size]
   return {
     sheetW,
     sheetH,
     framed,
     mounted,
-    outerW: framed ? apertureW + 2 * FACE_CM : sheetW,
-    outerH: framed ? apertureH + 2 * FACE_CM : sheetH,
+    outerW: framed ? apertureW + 2 * profile.face : sheetW,
+    outerH: framed ? apertureH + 2 * profile.face : sheetH,
     windowW: mounted ? (landscape ? image.h : image.w) : framed ? apertureW : sheetW,
     windowH: mounted ? (landscape ? image.w : image.h) : framed ? apertureH : sheetH,
+    profile,
   }
 }
 
@@ -266,7 +286,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
 
   const colour = frame as FrameColour
   // The moulding's inner lip shades the recessed mount or print on the side away from the light.
-  const lip = `inset ${cm(light.x * REBATE_DEPTH_CM * 0.26)} ${cm(REBATE_DEPTH_CM * (0.15 + light.y * 0.24))} ${cm(0.8)} rgba(0,0,0,0.26), inset 0 0 ${cm(0.35)} rgba(0,0,0,0.10)`
+  const lip = `inset ${cm(light.x * g.profile.rebateDepth * 0.26)} ${cm(g.profile.rebateDepth * (0.15 + light.y * 0.24))} ${cm(0.8)} rgba(0,0,0,0.26), inset 0 0 ${cm(0.35)} rgba(0,0,0,0.10)`
   return (
     <div
       className="relative"
@@ -276,7 +296,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         // Under the moulding, so the mitre seams show wood rather than the wall.
         background: MOULDING[colour].side[1],
         boxShadow: [
-          `${away(DEPTH_CM * 0.55, 1.0)} ${cm(DEPTH_CM * 1.5)} ${cm(-0.6)} rgba(40,30,15,0.40)`,
+          `${away(g.profile.depth * 0.55, 1.0)} ${cm(g.profile.depth * 1.5)} ${cm(-0.6)} rgba(40,30,15,0.40)`,
           `${away(0.15, 0.25)} ${cm(0.45)} ${cm(-0.05)} rgba(0,0,0,0.30)`,
           ...(colour === 'White' ? ['0 0 0 1px rgba(60,50,40,0.10)'] : []),
         ].join(', '),
@@ -288,7 +308,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         // This runs a pixel under the moulding, which is drawn on top: two edges meeting between
         // pixels would otherwise let the wall show through as a pale hairline. Like the rebate
         // of a real frame, the moulding covers the very edge of what is inside.
-        style={{ inset: `calc(${cm(FACE_CM)} - 1px)`, background: g.mounted ? `${GRAIN}, #fbfaf6` : '#24211d' }}
+        style={{ inset: `calc(${cm(g.profile.face)} - 1px)`, background: g.mounted ? `${GRAIN}, #fbfaf6` : '#24211d' }}
       >
         {g.mounted ? (
           <div className="relative" style={{ width: cm(g.windowW + 2 * BEVEL_CM), height: cm(g.windowH + 2 * BEVEL_CM) }}>
@@ -317,7 +337,7 @@ function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintPr
         />
       </div>
       {SIDES.map(side => (
-        <div key={side} style={mouldingStyle(colour, side, light)} />
+        <div key={side} style={mouldingStyle(colour, side, light, g.profile.face)} />
       ))}
       {roomLight}
     </div>
@@ -393,7 +413,8 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set())
   const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
-  const g = geometry(size, frame, mount, aspectRatio)
+  const region = useDeliveryRegion()
+  const g = geometry(size, frame, mount, aspectRatio, PROFILE[region])
   const shownIndex = loaded.has(ROOMS[roomIndex].key) ? roomIndex : lastShown
   const room = ROOMS[shownIndex]
 
