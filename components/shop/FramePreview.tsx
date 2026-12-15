@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { urlFor } from '@/lib/sanity/image'
 import { MOUNT_IMAGE_CM, PAPER_CM, mountImageLabel } from '@/lib/mount'
 import { visibleRect, type CropRect } from '@/lib/print-crop'
+import { ROOMS, hangPosition, type LightFrom, type Room } from './rooms'
 import type { SanityImage, PrintVariant } from '@/lib/types'
 
 interface Props {
@@ -25,12 +26,19 @@ type View = 'close' | 'room'
 
 // Everything in the preview is drawn in real centimetres. Each scene sets --cm (how wide
 // one centimetre is on screen), so the same frame drawing serves a close-up and a room
-// drawn to scale, and the frame, mount and shadows keep their true proportions at any size.
+// photo at true scale, and the frame, mount and shadows keep their real proportions.
 const cm = (n: number) => `calc(${n} * var(--cm))`
 
 const PANEL_RATIO = 8 / 7 // width / height of the preview panel, unless the page asks for another
-const FACE_CM = 2 // width of the frame moulding, seen from the front
-const REBATE_CM = 0.5 // how much of each paper edge sits hidden behind the moulding
+
+// Prodigi's classic frame, from its product page: a 20 mm face, a 5 mm rebate that the
+// paper's edge sits under, 17 mm deep inside, standing 22 mm off the wall. Mounts are
+// 2.4 mm board, cut with a 45° bevel.
+const FACE_CM = 2
+const REBATE_CM = 0.5
+const REBATE_DEPTH_CM = 1.7
+const DEPTH_CM = 2.2
+const BEVEL_CM = 0.24
 
 const SIZE_LABEL: Record<PrintVariant['size'], string> = {
   A4: 'A4 · 21 × 30 cm',
@@ -45,50 +53,116 @@ const SIZE_LABEL: Record<PrintVariant['size'], string> = {
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
 type FrameColour = Exclude<PrintVariant['frame'], 'Unframed'>
+const SIDES: Side[] = ['top', 'right', 'bottom', 'left']
 
-// The moulding is four mitred lengths. Light comes from the upper left, so the top and
-// left lengths are lighter than the right and bottom. Each pair is [outer edge, inner edge].
-const MOULDING: Record<FrameColour, Record<Side, [string, string]>> = {
+/** Direction the light travels across the picture: x to the right, y downwards. */
+interface Light {
+  x: number
+  y: number
+}
+const LIGHT: Record<LightFrom, Light> = {
+  left: { x: 1, y: 0.5 },
+  right: { x: -1, y: 0.5 },
+  top: { x: 0, y: 1 },
+}
+
+// The moulding is four mitred lengths. Each pair is [outer edge, inner edge], for a length
+// facing the light ('lit'), facing away ('shade'), or side-on to it ('side').
+const MOULDING: Record<FrameColour, Record<'lit' | 'side' | 'shade', [string, string]>> = {
   Black: {
-    top: ['#3b3b3b', '#1f1f1f'],
-    left: ['#303030', '#191919'],
-    right: ['#1c1c1c', '#0e0e0e'],
-    bottom: ['#171717', '#090909'],
+    lit: ['#3d3d3c', '#1f1f1f'],
+    side: ['#2a2a2a', '#161616'],
+    shade: ['#191919', '#0b0b0b'],
   },
   White: {
-    top: ['#ffffff', '#f3f2ef'],
-    left: ['#fcfbf9', '#eeede9'],
-    right: ['#efede9', '#dfddd8'],
-    bottom: ['#e9e7e2', '#d8d5cf'],
+    lit: ['#ffffff', '#f2f1ee'],
+    side: ['#f6f5f2', '#e8e6e1'],
+    shade: ['#ebe9e4', '#d9d6d0'],
   },
   Natural: {
-    top: ['#e6cda3', '#d7ba8a'],
-    left: ['#dfc497', '#cfb080'],
-    right: ['#cdb081', '#bc9c6a'],
-    bottom: ['#c6a876', '#b39260'],
+    lit: ['#e6cda3', '#d7ba8a'],
+    side: ['#d9bd8f', '#c9aa79'],
+    shade: ['#c6a876', '#b39260'],
   },
 }
 
-function sideStyle(colour: FrameColour, side: Side): React.CSSProperties {
-  const [outer, inner] = MOULDING[colour][side]
+// Photographs of each moulding, one strip per side (cut from a photo of a frame corner and
+// made to repeat seamlessly). A colour without photos uses the drawn moulding.
+const photoStrips = (name: string): Record<Side, string> => ({
+  top: `/frames/${name}-top.webp`,
+  right: `/frames/${name}-right.webp`,
+  bottom: `/frames/${name}-bottom.webp`,
+  left: `/frames/${name}-left.webp`,
+})
+const MOULDING_PHOTO: Partial<Record<FrameColour, Record<Side, string>>> = {
+  Black: photoStrips('black'),
+  White: photoStrips('white'),
+  Natural: photoStrips('natural'),
+}
+// The photos are lit evenly from the front; these washes turn each length towards or away
+// from the room's light. Pale wood shows a shadow less than black does, so it gets a lighter one.
+const PHOTO_LIGHT = { lit: 'rgba(255,255,255,0.07)', side: 'rgba(0,0,0,0.06)', shade: 'rgba(0,0,0,0.28)' }
+const PHOTO_LIGHT_PALE = { lit: 'rgba(255,255,255,0.05)', side: 'rgba(0,0,0,0.04)', shade: 'rgba(0,0,0,0.14)' }
+const PHOTO_LIGHT_WHITE = { lit: 'rgba(255,255,255,0.08)', side: 'rgba(0,0,0,0.025)', shade: 'rgba(0,0,0,0.09)' }
+
+/** How a side of something raised faces the light: towards it, away from it, or across it. */
+function facing(side: Side, light: Light): 'lit' | 'side' | 'shade' {
+  // Outward direction of each side; it faces the light when that points back at the source.
+  const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side]
+  const d = -(out[0] * light.x + out[1] * light.y)
+  return d > 0.3 ? 'lit' : d < -0.3 ? 'shade' : 'side'
+}
+
+// Fine grain for paper, mount board and painted wood.
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.42 0 0 0 0 0.38 0 0 0 0.1 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>"
+)}")`
+
+function mitre(side: Side, width: string): React.CSSProperties {
+  const far = `calc(100% - ${width})`
+  return {
+    top: { top: 0, left: 0, width: '100%', height: width, clipPath: `polygon(0 0, 100% 0, ${far} 100%, ${width} 100%)` },
+    bottom: { bottom: 0, left: 0, width: '100%', height: width, clipPath: `polygon(${width} 0, ${far} 0, 100% 100%, 0 100%)` },
+    left: { top: 0, left: 0, width, height: '100%', clipPath: `polygon(0 0, 100% ${width}, 100% ${far}, 0 100%)` },
+    right: { top: 0, right: 0, width, height: '100%', clipPath: `polygon(0 ${width}, 100% 0, 100% 100%, 0 ${far})` },
+  }[side]
+}
+
+function mouldingStyle(colour: FrameColour, side: Side, light: Light): React.CSSProperties {
+  const lit = facing(side, light)
+  const [outer, inner] = MOULDING[colour][lit]
   const across = { top: '180deg', right: '270deg', bottom: '0deg', left: '90deg' }[side]
   const horizontal = side === 'top' || side === 'bottom'
-  // A fine line where the face turns into the rebate, then wood grain along the length.
-  const layers = [`linear-gradient(${across}, ${outer} 0%, ${inner} 88%, rgba(0,0,0,0.28) 100%)`]
-  if (colour === 'Natural') {
-    layers.unshift(
-      `repeating-linear-gradient(${horizontal ? '0deg' : '90deg'}, rgba(105,70,25,0.13) 0px, rgba(105,70,25,0) 1px, rgba(105,70,25,0) 3px, rgba(105,70,25,0.07) 4px, rgba(105,70,25,0) 6px)`
+  const photo = MOULDING_PHOTO[colour]?.[side]
+  const layers: string[] = []
+  if (photo) {
+    const wash = (colour === 'Black' ? PHOTO_LIGHT : colour === 'White' ? PHOTO_LIGHT_WHITE : PHOTO_LIGHT_PALE)[lit]
+    layers.push(
+      `linear-gradient(${wash}, ${wash})`,
+      `url(${photo}) 0 0 / ${horizontal ? 'auto 100%' : '100% auto'} ${horizontal ? 'repeat-x' : 'repeat-y'}`
     )
+  } else {
+    // Rounded over at the outer edge, flat across the face, then a dark line where it drops
+    // into the rebate.
+    layers.push(
+      `linear-gradient(${across}, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 18%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.30) 100%)`
+    )
+    if (colour === 'Natural') {
+      layers.push(
+        `repeating-linear-gradient(${horizontal ? '0deg' : '90deg'}, rgba(105,70,25,0.13) 0px, rgba(105,70,25,0) 1px, rgba(105,70,25,0) 3px, rgba(105,70,25,0.07) 4px, rgba(105,70,25,0) 6px)`
+      )
+    }
+    layers.push(GRAIN, `linear-gradient(${across}, ${outer} 0%, ${inner} 88%)`)
   }
-  const f = cm(FACE_CM)
-  const far = `calc(100% - ${f})`
-  const shape: Record<Side, React.CSSProperties> = {
-    top: { top: 0, left: 0, width: '100%', height: f, clipPath: `polygon(0 0, 100% 0, ${far} 100%, ${f} 100%)` },
-    bottom: { bottom: 0, left: 0, width: '100%', height: f, clipPath: `polygon(${f} 0, ${far} 0, 100% 100%, 0 100%)` },
-    left: { top: 0, left: 0, width: f, height: '100%', clipPath: `polygon(0 0, 100% ${f}, 100% ${far}, 0 100%)` },
-    right: { top: 0, right: 0, width: f, height: '100%', clipPath: `polygon(0 ${f}, 100% 0, 100% 100%, 0 ${far})` },
-  }
-  return { position: 'absolute', background: layers.join(', '), ...shape[side] }
+  return { position: 'absolute', background: layers.join(', '), ...mitre(side, cm(FACE_CM)) }
+}
+
+/** The bevelled edge of the mount's window: white board core, lit or shaded by side. */
+function bevelStyle(side: Side, light: Light): React.CSSProperties {
+  // The bevel slopes down into the window, so it faces the opposite way to the side it's on.
+  const opposite = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side] as Side
+  const tone = { lit: '#fffefb', side: '#f1eee8', shade: '#dcd8cf' }[facing(opposite, light)]
+  return { position: 'absolute', background: tone, ...mitre(side, cm(BEVEL_CM)) }
 }
 
 interface Geometry {
@@ -131,11 +205,14 @@ interface PrintProps {
   g: Geometry
   frame: PrintVariant['frame']
   sizes: string
+  light: Light
+  /** The room's light colour across the picture, left to right. */
+  tint?: [string, string]
   aspectRatio?: number
   trim?: CropRect
 }
 
-function Print({ src, g, frame, sizes, aspectRatio, trim }: PrintProps) {
+function Print({ src, g, frame, sizes, light, tint, aspectRatio, trim }: PrintProps) {
   // The opening the photo shows through, and the part of the photo the lab will put there:
   // it fills the opening from the centre of the print file, which `trim` describes.
   const opening = g.windowW / g.windowH
@@ -158,6 +235,18 @@ function Print({ src, g, frame, sizes, aspectRatio, trim }: PrintProps) {
     <Image src={src} alt="Print preview" fill className="object-cover" sizes={sizes} />
   )
 
+  // Shadows fall away from the light: a soft one from the frame standing off the wall,
+  // and a tight, darker one where it meets the wall.
+  const away = (depth: number, drop: number) => `${cm(light.x * depth)} ${cm(drop + light.y * depth * 0.5)}`
+  const roomLight = tint && (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 mix-blend-multiply"
+      // A white frame should still read as white against a warm wall, so it takes less of the room's colour.
+      style={{ background: `linear-gradient(90deg, ${tint[0]}, ${tint[1]})`, opacity: frame === 'White' ? 0.4 : 1 }}
+    />
+  )
+
   if (!g.framed) {
     return (
       <div
@@ -165,67 +254,68 @@ function Print({ src, g, frame, sizes, aspectRatio, trim }: PrintProps) {
         style={{
           width: cm(g.sheetW),
           height: cm(g.sheetH),
-          boxShadow: `${cm(0.3)} ${cm(0.7)} ${cm(1.6)} ${cm(-0.3)} rgba(40,30,15,0.28), 0 ${cm(0.1)} ${cm(0.25)} rgba(0,0,0,0.16)`,
+          boxShadow: `${away(0.4, 0.5)} ${cm(1.4)} ${cm(-0.3)} rgba(40,30,15,0.28), 0 ${cm(0.1)} ${cm(0.25)} rgba(0,0,0,0.16)`,
         }}
       >
         {picture}
-        {/* Paper edge */}
-        <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.05)' }} />
+        <div className="absolute inset-0" style={{ background: GRAIN, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.05)' }} />
+        {roomLight}
       </div>
     )
   }
 
   const colour = frame as FrameColour
+  // The moulding's inner lip shades the recessed mount or print on the side away from the light.
+  const lip = `inset ${cm(light.x * REBATE_DEPTH_CM * 0.26)} ${cm(REBATE_DEPTH_CM * (0.15 + light.y * 0.24))} ${cm(0.8)} rgba(0,0,0,0.26), inset 0 0 ${cm(0.35)} rgba(0,0,0,0.10)`
   return (
     <div
       className="relative"
       style={{
         width: cm(g.outerW),
         height: cm(g.outerH),
-        // The frame stands a couple of centimetres off the wall and casts a soft shadow.
-        boxShadow: `${cm(0.9)} ${cm(1.8)} ${cm(3.2)} ${cm(-0.8)} rgba(40,30,15,0.42), ${cm(0.2)} ${cm(0.5)} ${cm(0.9)} ${cm(-0.1)} rgba(0,0,0,0.26)${colour === 'White' ? ', 0 0 0 1px rgba(60,50,40,0.10)' : ''}`,
+        boxShadow: [
+          `${away(DEPTH_CM * 0.55, 1.0)} ${cm(DEPTH_CM * 1.5)} ${cm(-0.6)} rgba(40,30,15,0.40)`,
+          `${away(0.15, 0.25)} ${cm(0.45)} ${cm(-0.05)} rgba(0,0,0,0.30)`,
+          ...(colour === 'White' ? ['0 0 0 1px rgba(60,50,40,0.10)'] : []),
+        ].join(', '),
       }}
     >
-      {(['top', 'right', 'bottom', 'left'] as Side[]).map(side => (
-        <div key={side} style={sideStyle(colour, side)} />
+      {SIDES.map(side => (
+        <div key={side} style={mouldingStyle(colour, side, light)} />
       ))}
 
       {/* What shows through the frame: the mount, or the print itself */}
       <div
         className="absolute flex items-center justify-center overflow-hidden"
-        style={{ inset: cm(FACE_CM), background: '#fbfaf7' }}
+        style={{ inset: cm(FACE_CM), background: g.mounted ? `${GRAIN}, #fbfaf6` : '#fbfaf6' }}
       >
-        <div
-          className="relative"
-          style={{
-            width: g.mounted ? cm(g.windowW) : '100%',
-            height: g.mounted ? cm(g.windowH) : '100%',
-            // The cut edge of the mount board, catching the light.
-            boxShadow: g.mounted ? `0 0 0 ${cm(0.14)} #efece6, 0 0 0 ${cm(0.18)} rgba(0,0,0,0.10)` : undefined,
-          }}
-        >
-          {picture}
-          {g.mounted && (
-            <div
-              className="absolute inset-0"
-              style={{ boxShadow: `inset ${cm(0.08)} ${cm(0.16)} ${cm(0.3)} rgba(0,0,0,0.30)` }}
-            />
-          )}
-        </div>
+        {g.mounted ? (
+          <div className="relative" style={{ width: cm(g.windowW + 2 * BEVEL_CM), height: cm(g.windowH + 2 * BEVEL_CM) }}>
+            {SIDES.map(side => (
+              <div key={side} style={bevelStyle(side, light)} />
+            ))}
+            <div className="absolute" style={{ inset: cm(BEVEL_CM) }}>
+              {picture}
+            </div>
+          </div>
+        ) : (
+          <div className="absolute inset-0">{picture}</div>
+        )}
 
-        {/* The moulding's shadow falling onto the recessed print, then the glazing's sheen */}
-        <div
-          className="absolute inset-0"
-          style={{ boxShadow: `inset ${cm(0.25)} ${cm(0.5)} ${cm(0.9)} rgba(0,0,0,0.24), inset 0 0 0 1px rgba(0,0,0,0.10)` }}
-        />
+        {/* The rebate's walls shade the inside, then the glazing: a faint reflection of the
+            bright side of the room and a soft sheen. */}
+        <div className="absolute inset-0" style={{ boxShadow: `${lip}, inset 0 0 0 1px rgba(0,0,0,0.12)` }} />
         <div
           className="absolute inset-0"
           style={{
-            background:
-              'linear-gradient(118deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 22%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 72%, rgba(255,255,255,0.06) 100%)',
+            background: [
+              `linear-gradient(${light.x < 0 ? 242 : 118}deg, rgba(255,255,255,0) 18%, rgba(255,255,255,0.10) 26%, rgba(255,255,255,0.03) 34%, rgba(255,255,255,0) 44%)`,
+              `linear-gradient(${light.x < 0 ? 242 : 118}deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0) 16%, rgba(255,255,255,0) 80%, rgba(255,255,255,0.04) 100%)`,
+            ].join(', '),
           }}
         />
       </div>
+      {roomLight}
     </div>
   )
 }
@@ -234,96 +324,96 @@ const WALL = 'linear-gradient(180deg, #f5f3ef 0%, #efece7 100%)'
 // Daylight falling across the wall from the upper left.
 const WALL_LIGHT = 'radial-gradient(120% 90% at 18% 8%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 60%)'
 
-// Room scene, in centimetres.
-const ROOM_W = 270
-const NARROW_ROOM_W = 230 // a taller panel shows a narrower stretch of wall, so the ceiling stays in reach
-const FLOOR_CM = 30 // depth of floor visible at the bottom
-const SOFA_W = 200
-const HANG_CENTRE_CM = 145 // centre of the picture above the floor
-
-function Sofa({ roomW }: { roomW: number }) {
-  const left = (roomW - SOFA_W) / 2
-  const base = FLOOR_CM - 5 // feet stand a little way onto the floor
-  const body = '#cdc6bb'
-  const part = (style: React.CSSProperties) => <div className="absolute" style={style} />
+function RoomScene({ room, g, children }: { room: Room; g: Geometry; children: React.ReactNode }) {
+  // The photo fills the panel's height and is slid sideways so the picture is centred,
+  // without showing past either edge of the photo.
+  const stageW = `calc(100cqh * 3 / 2)`
+  const pos = hangPosition(room, g.outerW, g.outerH)
   return (
-    <>
-      {part({ left: cm(left + 8), bottom: cm(base - 2), width: cm(SOFA_W - 16), height: cm(6), background: 'rgba(60,45,25,0.20)', filter: `blur(${cm(3)})` })}
-      {[left + 10, left + SOFA_W - 14].map(x => (
-        <div key={x} className="absolute" style={{ left: cm(x), bottom: cm(base), width: cm(4), height: cm(13), background: '#6f6558' }} />
-      ))}
-      {/* Back, arms, then the seat in front */}
-      {part({ left: cm(left + 6), bottom: cm(base + 12), width: cm(SOFA_W - 12), height: cm(70), background: `linear-gradient(180deg, #d6d0c6, ${body})`, borderRadius: `${cm(7)} ${cm(7)} 0 0` })}
-      {part({ left: cm(left), bottom: cm(base + 12), width: cm(20), height: cm(50), background: 'linear-gradient(90deg, #d3ccc1, #c5bdb1)', borderRadius: `${cm(8)} ${cm(8)} ${cm(2)} ${cm(2)}` })}
-      {part({ left: cm(left + SOFA_W - 20), bottom: cm(base + 12), width: cm(20), height: cm(50), background: 'linear-gradient(90deg, #c8c0b4, #bbb2a5)', borderRadius: `${cm(8)} ${cm(8)} ${cm(2)} ${cm(2)}` })}
-      {[0, 1].map(i => (
-        <div
-          key={i}
-          className="absolute"
-          style={{
-            left: cm(left + 20 + i * 80.5),
-            bottom: cm(base + 12),
-            width: cm(79.5),
-            height: cm(32),
-            background: 'linear-gradient(180deg, #dbd5cb 0%, #cfc8bd 55%, #c4bcb0 100%)',
-            borderRadius: `${cm(4)} ${cm(4)} ${cm(1.5)} ${cm(1.5)}`,
-          }}
+    <div className="absolute inset-0 [container-type:size]">
+      <div
+        className="absolute top-0 h-full"
+        style={{
+          width: stageW,
+          left: `clamp(calc(100cqw - ${stageW}), calc(50cqw - ${room.hang.x} * ${stageW}), 0px)`,
+          ['--cm' as string]: `calc(${stageW} / ${room.widthCm})`,
+        }}
+      >
+        <Image
+          src={room.image}
+          alt=""
+          fill
+          placeholder="blur"
+          className="object-cover"
+          sizes="(min-width: 768px) 60vw, 150vw"
         />
-      ))}
-    </>
+        <div className="absolute" style={{ left: cm(pos.left), top: cm(pos.top) }}>
+          {children}
+        </div>
+      </div>
+    </div>
   )
 }
 
 export default function FramePreview({ image, size, frame, mount = false, aspectRatio, trim, view: fixedView, panelRatio = PANEL_RATIO }: Props) {
   const [chosenView, setView] = useState<View>('close')
+  const [roomIndex, setRoomIndex] = useState(0)
   const view = fixedView ?? chosenView
   const src = urlFor(image).width(1200).quality(90).auto('format').url()
   const g = geometry(size, frame, mount, aspectRatio)
+  const room = ROOMS[roomIndex]
 
   // Close-up: the scene is sized around the picture, so every size fills the panel.
   const closeH = Math.max(g.outerH / 0.64, g.outerW / 0.7 / panelRatio)
   const closeW = closeH * panelRatio
-  const room = view === 'room'
-  const roomW = panelRatio < 1 ? NARROW_ROOM_W : ROOM_W
+  const inRoom = view === 'room'
 
-  const caption = room
-    ? `To scale · the sofa is ${SOFA_W / 100} m wide`
-    : `${SIZE_LABEL[size]}${g.mounted ? ` · image ${mountImageLabel(size)}` : ''}`
+  const turn = (step: number) => setRoomIndex(i => (i + step + ROOMS.length) % ROOMS.length)
 
   return (
     <div
       className="relative w-full overflow-hidden"
       style={{ aspectRatio: `${panelRatio}`, containerType: 'inline-size', background: WALL }}
     >
-      <div className="absolute inset-0" style={{ background: WALL_LIGHT }} />
-
-      {room ? (
-        <div className="absolute inset-0" style={{ ['--cm' as string]: `calc(100cqw / ${roomW})` }}>
-          {/* Floor and skirting board */}
-          <div className="absolute inset-x-0 bottom-0" style={{ height: cm(FLOOR_CM), background: 'linear-gradient(180deg, #d9d0c3, #e2dbd0)' }} />
-          <div
-            className="absolute inset-x-0"
-            style={{ bottom: cm(FLOOR_CM), height: cm(9), background: 'linear-gradient(180deg, #faf9f6, #f0eee9)', boxShadow: '0 -1px 0 rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.10)' }}
+      {inRoom ? (
+        <RoomScene room={room} g={g}>
+          <Print
+            src={src}
+            g={g}
+            frame={frame}
+            light={LIGHT[room.light]}
+            tint={room.tint}
+            aspectRatio={aspectRatio}
+            trim={trim}
+            sizes="(min-width: 1024px) 200px, 40vw"
           />
-          <Sofa roomW={roomW} />
-          <div
-            className="absolute left-1/2"
-            style={{ bottom: cm(FLOOR_CM + HANG_CENTRE_CM - g.outerH / 2), transform: 'translateX(-50%)' }}
-          >
-            <Print src={src} g={g} frame={frame} aspectRatio={aspectRatio} trim={trim} sizes="(min-width: 1024px) 200px, 40vw" />
-          </div>
-        </div>
+        </RoomScene>
       ) : (
-        <div
-          className="absolute inset-0 flex items-center justify-center"
-          style={{ ['--cm' as string]: `calc(100cqw / ${closeW.toFixed(2)})`, paddingBottom: '6%' }}
-        >
-          <Print src={src} g={g} frame={frame} aspectRatio={aspectRatio} trim={trim} sizes="(min-width: 1024px) 420px, 75vw" />
-        </div>
+        <>
+          <div className="absolute inset-0" style={{ background: WALL_LIGHT }} />
+          <div
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ ['--cm' as string]: `calc(100cqw / ${closeW.toFixed(2)})`, paddingBottom: '6%' }}
+          >
+            <Print
+              src={src}
+              g={g}
+              frame={frame}
+              light={LIGHT.left}
+              aspectRatio={aspectRatio}
+              trim={trim}
+              sizes="(min-width: 1024px) 420px, 75vw"
+            />
+          </div>
+        </>
       )}
 
       {!fixedView && (
-        <div className="absolute top-3 right-4 flex gap-4 text-[10px] font-mono tracking-widest uppercase">
+        <div
+          className={`absolute top-3 right-4 flex gap-4 text-[10px] font-mono tracking-widest uppercase ${
+            inRoom ? 'rounded-full bg-paper/85 px-3 py-1 backdrop-blur-sm' : ''
+          }`}
+        >
           {([['close', 'Close-up'], ['room', 'In a room']] as const).map(([key, label]) => (
             <button
               key={key}
@@ -340,9 +430,25 @@ export default function FramePreview({ image, size, frame, mount = false, aspect
         </div>
       )}
 
-      <p className="absolute inset-x-0 bottom-3 px-4 text-center text-[11px] font-mono tracking-widest uppercase text-ink/60">
-        {caption}
-      </p>
+      {inRoom ? (
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 pb-2">
+          <div className="flex items-center gap-1 rounded-full bg-paper/85 px-1 py-0.5 text-[11px] font-mono tracking-widest uppercase text-ink/80 backdrop-blur-sm">
+            <button type="button" onClick={() => turn(-1)} aria-label="Previous room" className="px-2 py-1 hover:text-ink">
+              ‹
+            </button>
+            <span className="min-w-[9rem] text-center" aria-live="polite">
+              {room.label} · to scale
+            </span>
+            <button type="button" onClick={() => turn(1)} aria-label="Next room" className="px-2 py-1 hover:text-ink">
+              ›
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="absolute inset-x-0 bottom-3 px-4 text-center text-[11px] font-mono tracking-widest uppercase text-ink/60">
+          {`${SIZE_LABEL[size]}${g.mounted ? ` · image ${mountImageLabel(size)}` : ''}`}
+        </p>
+      )}
     </div>
   )
 }
