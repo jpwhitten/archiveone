@@ -50,14 +50,24 @@ export default function PrintSelector({ photo }: Props) {
   // scrolls into view a slim bar at the foot of the window offers the same thing.
   const options = useRef<HTMLDivElement>(null)
   const buyButton = useRef<HTMLButtonElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
   const [buttonBelow, setButtonBelow] = useState(false)
   useEffect(() => {
     let frame = 0
     // Measured rather than observed: a jump straight from the foot of the page to the top
     // never passes "in view", so an intersection observer would miss it.
+    // Two thresholds, not one: on phones the window's height changes as the browser's toolbar
+    // slides in and out while scrolling, so a single line near the button would flip the bar on
+    // and off. It appears once the button has gone below the window, and goes only once the
+    // button sits wholly above where the bar would be.
     const measure = () => {
       const button = buyButton.current
-      if (button) setButtonBelow(button.getBoundingClientRect().top >= window.innerHeight)
+      if (!button) return
+      const { top, bottom } = button.getBoundingClientRect()
+      const barHeight = bar.current?.offsetHeight ?? 80
+      setButtonBelow(below =>
+        below ? bottom > window.innerHeight - barHeight : top >= window.innerHeight
+      )
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -216,7 +226,7 @@ export default function PrintSelector({ photo }: Props) {
       {/* In <body>, so it is pinned to the window rather than to the page's entry animation */}
       {buttonBelow && variant && !isSoldOut &&
         createPortal(
-          <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+          <div ref={bar} className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
             <button
               type="button"
               onClick={() => options.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
