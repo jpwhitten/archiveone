@@ -18,10 +18,10 @@ interface Props {
 
 const VIEWS = ['Photo', 'Print', 'In a room']
 
-// The picture area of a print's page. On wide screens it is the photo alone, sized so the
-// whole of it fits the window, and the framed preview sits beside the options. On small
-// screens there is no room for both, so the photo and the previews share one strip that is
-// swiped, or turned with the labels beneath it.
+// The picture area of a print's page: the photo and the framed previews share one strip that
+// is swiped, or turned with the labels beneath it. On wide screens the strip is pinned beside
+// the options and fills the window's height, so every choice can be seen as it is made
+// without scrolling.
 export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) {
   const { size, frame, mount } = usePrintChoice()
   const track = useRef<HTMLDivElement>(null)
@@ -37,7 +37,7 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
   }
 
   // Picking a size, frame or mount while the bare photo is showing turns to the print,
-  // so the choice can be seen. (Only where the strip scrolls, i.e. on small screens.)
+  // so the choice can be seen.
   const choice = `${size}/${frame}/${mount}`
   const lastChoice = useRef(choice)
   useEffect(() => {
@@ -49,17 +49,20 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
     }
   }, [choice])
 
+  // Wide screens: the window's height less the header, and less the labels when there are previews.
+  const desktopHeight = forSale ? 'md:h-[calc(100svh-9.75rem)]' : 'md:h-[calc(100svh-7rem)]'
+
   const preview = { image: photo.image, size, frame, mount, aspectRatio: photo.imageAspectRatio, trim: usesCrop(size, photo.imageAspectRatio, photo.variants?.map(v => v.size)) ? photo.printTrim : undefined, panelRatio }
 
   return (
-    <div className="mx-auto w-full max-w-lg md:sticky md:top-28 md:max-w-none">
+    <div id="print-gallery" className="mx-auto w-full max-w-lg md:sticky md:top-28 md:max-w-none">
       <div
         ref={track}
         onScroll={e => setActive(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:block md:overflow-visible"
+        className={`flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${forSale ? '' : 'md:block md:overflow-visible'}`}
       >
         <div
-          className="w-full shrink-0 snap-center [container-type:size] [--pad:3rem] aspect-[var(--panel)] md:aspect-auto md:h-[calc(100svh-7rem)] md:min-h-[26rem] md:[--pad:4rem] lg:[--pad:6rem]"
+          className={`w-full shrink-0 snap-center [container-type:size] [--pad:3rem] aspect-[var(--panel)] md:aspect-auto md:min-h-[26rem] md:[--pad:4rem] lg:[--pad:6rem] ${desktopHeight}`}
           style={{ ['--panel' as string]: panelRatio }}
         >
           <div className="flex h-full items-center justify-center">
@@ -78,18 +81,23 @@ export default function ProductGallery({ photo, src, fullSrc, forSale }: Props) 
 
         {forSale && (
           <>
-            <div className="w-full shrink-0 snap-center md:hidden">
-              <FramePreview {...preview} view="close" />
-            </div>
-            <div className="w-full shrink-0 snap-center md:hidden">
-              <FramePreview {...preview} view="room" />
-            </div>
+            {(['close', 'room'] as const).map(view => (
+              <div
+                key={view}
+                className={`w-full shrink-0 snap-center md:flex md:min-h-[26rem] md:items-center md:justify-center md:[container-type:size] md:[--pad:4rem] lg:[--pad:6rem] ${desktopHeight}`}
+              >
+                {/* On wide screens, as large as fits the panel at the preview's own shape */}
+                <div className="w-full md:w-[min(100cqw_-_var(--pad),calc((100cqh_-_var(--pad))_*_var(--panel)))]" style={{ ['--panel' as string]: panelRatio }}>
+                  <FramePreview {...preview} view={view} />
+                </div>
+              </div>
+            ))}
           </>
         )}
       </div>
 
       {forSale && (
-        <div className="flex justify-center gap-6 py-3 text-[11px] font-mono tracking-widest uppercase md:hidden">
+        <div className="flex justify-center gap-6 py-3 text-[11px] font-mono tracking-widest uppercase">
           {VIEWS.map((label, i) => (
             <button
               key={label}

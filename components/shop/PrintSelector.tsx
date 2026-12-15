@@ -128,6 +128,12 @@ export default function PrintSelector({ photo }: Props) {
   const buyButton = useRef<HTMLButtonElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const [buttonBelow, setButtonBelow] = useState(false)
+
+  // On small screens the picture is at the top of the page and the options below it, so once
+  // the picture has scrolled away a small preview is pinned under the header while the options
+  // are on screen, and each choice can be seen as it is made. Null until measured.
+  const [headerBottom, setHeaderBottom] = useState<number | null>(null)
+  const [peek, setPeek] = useState(false)
   useEffect(() => {
     let frame = 0
     // Measured rather than observed: a jump straight from the foot of the page to the top
@@ -144,6 +150,12 @@ export default function PrintSelector({ photo }: Props) {
       setButtonBelow(below =>
         below ? bottom > window.innerHeight - barHeight : top >= window.innerHeight
       )
+
+      const headerEnd = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
+      const gallery = document.getElementById('print-gallery')?.getBoundingClientRect()
+      setHeaderBottom(headerEnd)
+      // Shown from when the picture has gone under the header until the buy button is about to.
+      setPeek(!!gallery && gallery.bottom < headerEnd + 24 && top > headerEnd + 140)
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -178,11 +190,6 @@ export default function PrintSelector({ photo }: Props) {
 
   return (
     <div ref={options} className="scroll-mt-24 space-y-8">
-      {/* On small screens this preview lives in the picture area at the top of the page. */}
-      <div className="hidden md:block">
-        <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} />
-      </div>
-
       <div role="group" aria-labelledby="size-heading">
         <OptionHeading id="size-heading" label="Size" value={sizeDimensions(size)} />
         <div className="space-y-4">
@@ -300,7 +307,44 @@ export default function PrintSelector({ photo }: Props) {
         </p>
       </div>
 
-      {/* In <body>, so it is pinned to the window rather than to the page's entry animation */}
+      {/* In <body>, so these are pinned to the window rather than to the page's entry animation */}
+      {headerBottom != null && variant &&
+        createPortal(
+          <div
+            inert={!peek}
+            style={{ top: headerBottom }}
+            className={`fixed inset-x-0 z-40 border-b border-ink/10 bg-paper transition-[opacity,transform] duration-200 md:hidden ${
+              peek ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const gallery = document.getElementById('print-gallery')
+                if (gallery) window.scrollTo({ top: gallery.getBoundingClientRect().top + window.scrollY - headerBottom, behavior: 'smooth' })
+              }}
+              className="flex w-full items-center gap-4 px-6 py-2 text-left"
+              aria-label={`${variantLabel({ size, frame, mount })}. See the print larger`}
+            >
+              {/* Drawn at a normal size and scaled down, so the frame and mount keep their proportions */}
+              <span aria-hidden className="relative block size-24 shrink-0 overflow-hidden">
+                <span className="absolute left-0 top-0 block w-72 origin-top-left scale-[0.3333]">
+                  <FramePreview image={photo.image} size={size} frame={frame} mount={mount} aspectRatio={photo.imageAspectRatio} trim={trim} view="close" panelRatio={1} />
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-sm leading-tight">{sizeDimensions(size)}</span>
+                <span className="mt-1 block truncate text-xs text-ink/60">
+                  {frame === 'Unframed' ? 'Unframed' : `${frame} frame`}
+                  {mount ? ' · white mount' : ''} · {formatPrice(variant.price)}
+                </span>
+                <span className="mt-1 block text-xs text-ink/60 underline underline-offset-2">See it larger</span>
+              </span>
+            </button>
+          </div>,
+          document.body
+        )}
+
       {buttonBelow && variant && !isSoldOut &&
         createPortal(
           <div ref={bar} className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-ink/10 bg-paper px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
