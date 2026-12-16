@@ -12,36 +12,29 @@
  * Usage:
  *   npm run check-prodigi                 (quotes delivery to GB)
  *   npm run check-prodigi -- --country AU
+ *   npm run check-prodigi -- --country all   (every country Prodigi delivers to for us: a summary
+ *                                             per country and every variant that would lose money)
  *
  * Needs PRODIGI_API_KEY in .env.local. With PRODIGI_SANDBOX=true it uses the sandbox
  * (and so must be given the sandbox key).
  */
 
-import { readFileSync } from 'node:fs'
 import { prodigiSpecFor } from '../lib/fulfillment/prodigi-catalog'
 import { availableIn } from '../lib/frame-availability'
+import { regionForCountry } from '../lib/delivery-region'
+import { SHIPPING_COUNTRY_CODES } from '../lib/shipping-countries'
+import { gbp, inPool, loadEnv, stripeFee } from './margins'
 import { prodigiBaseUrl, prodigiIsSandbox, prodigiShippingMethod } from '../lib/fulfillment/prodigi'
 import type { PrintVariant } from '../lib/types'
 import { RATIO_3_2_SIZES, RATIO_3_4_SIZES, RATIO_4_5_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
 
-// ---- Load .env.local (this is a standalone script, not run by Next.js) ----
-function loadEnv() {
-  try {
-    const content = readFileSync(new URL('../.env.local', import.meta.url), 'utf8')
-    for (const line of content.split('\n')) {
-      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
-      if (m && process.env[m[1]] === undefined) {
-        process.env[m[1]] = m[2].replace(/^["']|["']$/g, '').trim()
-      }
-    }
-  } catch {
-    /* no .env.local — rely on real environment */
-  }
-}
 loadEnv()
 
 const countryArg = process.argv.indexOf('--country')
-const country = (countryArg > -1 ? process.argv[countryArg + 1] : undefined)?.toUpperCase() ?? 'GB'
+const countryOption = (countryArg > -1 ? process.argv[countryArg + 1] : undefined)?.toUpperCase() ?? 'GB'
+// North America is Artelo's (npm run check-artelo).
+const countries = countryOption === 'ALL' ? SHIPPING_COUNTRY_CODES.filter(c => regionForCountry(c) === 'world') : [countryOption]
+const country = countries[0]
 
 const apiKey = process.env.PRODIGI_API_KEY
 if (!apiKey) {
@@ -60,26 +53,28 @@ interface Quote {
   shipments?: { fulfillmentLocation?: { countryCode?: string } }[]
 }
 
-async function api<T>(path: string, body?: unknown): Promise<{ status: number; data: T | null; text: string }> {
+async function api<T>(path: string, body?: unknown, attempt = 0): Promise<{ status: number; data: T | null; text: string }> {
   const res = await fetch(`${prodigiBaseUrl()}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'X-API-Key': apiKey!, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   })
+  if (res.status === 429 && attempt < 5) {
+    await new Promise(r => setTimeout(r, 2000 * (attempt + 1)))
+    return api<T>(path, body, attempt + 1)
+  }
   const text = await res.text()
   let data: T | null = null
   try { data = JSON.parse(text) as T } catch { /* non-JSON error body */ }
   return { status: res.status, data, text }
 }
 
-const gbp = (pence: number) => `£${(pence / 100).toFixed(2)}`
 const toPence = (c?: Cost) => (c ? Math.round(parseFloat(c.amount) * 100) : NaN)
 
 async function main() {
   const method = prodigiShippingMethod()
-  console.log(`\nProdigi ${prodigiIsSandbox() ? 'SANDBOX' : 'LIVE'} · quoting ${method} delivery to ${country}\n`)
+  console.log(`\nProdigi ${prodigiIsSandbox() ? 'SANDBOX' : 'LIVE'} · quoting ${method} delivery to ${countries.join(', ')}\n`)
 
-  interface Sold { size: PrintVariant['size']; frame: PrintVariant['frame']; mount: boolean; price: number }
   // Only what Prodigi makes: metal frames are Artelo's, for North America.
   const sold = ([...SIZES, ...SQUARE_SIZES, ...RATIO_3_2_SIZES, ...RATIO_4_5_SIZES, ...RATIO_3_4_SIZES].flatMap(size => variantsFor(size)) as Sold[]).filter(v =>
     availableIn(v, 'world')
@@ -100,6 +95,8 @@ async function main() {
     if (status === 200 && data?.product) console.log(`  ✓ ${sku.padEnd(18)} ${data.product.description ?? ''}`)
     else console.log(`  ✗ ${sku.padEnd(18)} not in Prodigi's catalogue (${status}${status === 404 ? '' : `: ${text.slice(0, 120)}`})`)
   }
+
+  if (countries.length > 1) return allCountries(sold, products, method)
 
   // 2. Each variant: attribute check + quote.
   console.log(`\n  ${'Variant'.padEnd(26)} ${'Retail'.padStart(8)} ${'Print'.padStart(8)} ${'Ship'.padStart(7)} ${'Tax'.padStart(7)} ${'Left'.padStart(8)}  Made in`)
@@ -142,8 +139,7 @@ async function main() {
       issues.push(`no quote (${quote.status}: ${quote.text.slice(0, 120)})`)
       console.log(`  ${label} ${gbp(retail).padStart(8)}`)
     } else {
-      const stripeFee = Math.round(retail * 0.015) + 25
-      const left = retail - print - ship - tax - stripeFee
+      const left = retail - print - ship - tax - stripeFee(retail, country)
       const labs = [...new Set((q.shipments ?? []).map(s => s.fulfillmentLocation?.countryCode).filter(Boolean))].join(', ')
       console.log(`  ${label} ${gbp(retail).padStart(8)} ${gbp(print).padStart(8)} ${gbp(ship).padStart(7)} ${gbp(tax).padStart(7)} ${gbp(left).padStart(8)}  ${labs}`)
       if (left <= 0) issues.push('sells at a loss')
@@ -152,12 +148,66 @@ async function main() {
     if (issues.length > 0) problems++
   }
 
-  console.log(`\n  "Left" = retail − print − shipping − tax Prodigi charges − Stripe fee (~1.5% + 25p).`)
+  console.log(`\n  "Left" = retail − print − shipping − tax Prodigi charges − Stripe's card fee for ${country}.`)
   if (problems > 0) {
     console.log(`\n✗ ${problems} variant(s) need attention — fix lib/fulfillment/prodigi-catalog.ts (or the prices) before enabling Prodigi.\n`)
     process.exit(1)
   }
   console.log(`\n✓ All ${sold.length} variants exist in Prodigi's catalogue and quote to ${country}.\n`)
+}
+
+interface Sold { size: PrintVariant['size']; frame: PrintVariant['frame']; mount: boolean; price: number }
+
+/** What is left of one sale to one country, or why it could not be quoted. */
+async function margin(v: Sold, to: string, method: string): Promise<{ left: number } | { error: string }> {
+  const spec = prodigiSpecFor(v.size, v.frame, v.mount)
+  if (!spec) return { error: 'no mapping' }
+  const quote = await api<{ quotes?: Quote[] }>('/quotes', {
+    shippingMethod: method,
+    destinationCountryCode: to,
+    currencyCode: 'GBP',
+    items: [{ sku: spec.sku, copies: 1, attributes: spec.attributes, assets: [{ printArea: 'default' }] }],
+  })
+  const q = quote.data?.quotes?.[0]
+  const print = toPence(q?.costSummary?.items)
+  const ship = toPence(q?.costSummary?.shipping)
+  if (quote.status !== 200 || !q || Number.isNaN(print) || Number.isNaN(ship)) return { error: `no quote (${quote.status}: ${quote.text.slice(0, 100)})` }
+  const tax = toPence(q.costSummary?.totalTax) || 0
+  return { left: v.price - print - ship - tax - stripeFee(v.price, to) }
+}
+
+/** --country all: every variant quoted to every country, summed up per country. */
+async function allCountries(sold: Sold[], products: Map<string, Product | null>, method: string) {
+  const missing = sold.filter(v => !products.get(prodigiSpecFor(v.size, v.frame, v.mount)?.sku ?? ''))
+  const label = (v: Sold) => `${v.size} · ${v.frame}${v.mount ? ' + mount' : ''}`
+  console.log(`\n  ${'Country'.padEnd(8)} ${'Quoted'.padStart(6)} ${'Losses'.padStart(6)} ${'Under 20%'.padStart(9)}  Thinnest`)
+  const losses: string[] = []
+  const thin: string[] = []
+  let problems = missing.length
+  for (const to of countries) {
+    const results = await inPool(sold, 6, v => margin(v, to, method))
+    let worst: { v: Sold; left: number } | undefined
+    let lost = 0
+    let under = 0
+    results.forEach((r, i) => {
+      const v = sold[i]
+      if ('error' in r) { problems++; losses.push(`  ${to}  ${label(v).padEnd(28)} ⚠ ${r.error}`); return }
+      if (!worst || r.left < worst.left) worst = { v, left: r.left }
+      if (r.left <= 0) { lost++; losses.push(`  ${to}  ${label(v).padEnd(28)} ${gbp(v.price).padStart(8)} → ${gbp(r.left)}`) }
+      else if (r.left < v.price * 0.2) { under++; thin.push(`  ${to}  ${label(v).padEnd(28)} ${gbp(v.price).padStart(8)} → ${gbp(r.left)}`) }
+    })
+    problems += lost
+    console.log(`  ${to.padEnd(8)} ${String(results.length).padStart(6)} ${String(lost).padStart(6)} ${String(under).padStart(9)}  ${worst ? `${gbp(worst.left)} on ${label(worst.v)} (${gbp(worst.v.price)})` : '—'}`)
+  }
+  console.log(`\n  Left = retail − print − shipping − tax Prodigi charges − Stripe's card fee for that country.`)
+  if (missing.length) console.log(`\n  Not in Prodigi's catalogue: ${missing.map(label).join(', ')}`)
+  if (losses.length) console.log(`\n  Would lose money, or could not be quoted:\n${losses.join('\n')}`)
+  if (thin.length) console.log(`\n  Under 20% of the price left:\n${thin.join('\n')}`)
+  if (problems > 0) {
+    console.log(`\n✗ ${problems} problem(s) across ${countries.length} countries.\n`)
+    process.exit(1)
+  }
+  console.log(`\n✓ All ${sold.length} variants make money in all ${countries.length} countries.\n`)
 }
 
 main().catch(err => {

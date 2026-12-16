@@ -1,4 +1,6 @@
+import type Stripe from 'stripe'
 import { withinMaxSize } from '@/lib/print-options'
+import { variantLabel } from '@/lib/types'
 
 // Checking a basket before it goes to Stripe. The browser sends what is in its cart, but
 // nothing it sends is trusted: every line is matched against the photo as it is in Sanity now.
@@ -32,6 +34,8 @@ export interface PhotoForCheckout {
   editionSize?: number | null
   editionSold?: number | null
   maxSize?: string | null
+  /** The photo's image on Sanity's CDN, shown beside the line on Stripe's page. */
+  imageUrl?: string | null
   variants?: { stripePriceId?: string; size: string; frame?: string; mount?: boolean; price: number }[] | null
 }
 
@@ -118,4 +122,48 @@ export function checkBasket(lines: CheckoutLine[], photos: PhotoForCheckout[]): 
     }
   }
   return null
+}
+
+/**
+ * Where a Stripe line keeps the Sanity variant it was bought as. A variant's `stripePriceId` is
+ * its ID in Sanity: checkout charges the price Sanity has now, written into the line, and does
+ * not use the Stripe price of that name. So the same variants sell with a test key or a live
+ * one, and a price changed in Sanity needs nothing made in Stripe.
+ */
+export const VARIANT_METADATA_KEY = 'variant'
+
+/**
+ * Stripe's lines for a basket checkBasket has passed: each charged at the variant's price in
+ * Sanity, in pence, never the price the browser sent.
+ */
+export function checkoutLineItems(lines: CheckoutLine[], photos: PhotoForCheckout[]): Stripe.Checkout.SessionCreateParams.LineItem[] {
+  return lines.map(line => {
+    const photo = photos.find(p => p._id === line.photoId)
+    const variant = photo?.variants?.find(v => v.stripePriceId === line.stripePriceId)
+    if (!photo || !variant) throw new Error(`No variant ${line.stripePriceId} on ${line.photoId}`)
+    return {
+      quantity: line.quantity,
+      price_data: {
+        currency: 'gbp',
+        unit_amount: variant.price,
+        product_data: {
+          name: photo.title,
+          description: variantLabel(variant),
+          ...(photo.imageUrl ? { images: [`${photo.imageUrl}?w=600&fm=jpg`] } : {}),
+          metadata: { photoId: photo._id, [VARIANT_METADATA_KEY]: line.stripePriceId },
+        },
+      },
+    }
+  })
+}
+
+/**
+ * The Sanity variant a paid Stripe line was bought as, read from the line's product (expand
+ * `data.price.product`). A session made before lines carried it names a Stripe price whose ID
+ * is the variant's, so that is the fallback.
+ */
+export function variantKeyOf(item: Pick<Stripe.LineItem, 'price'>): string | undefined {
+  const product = item.price?.product
+  const key = isRecord(product) && isRecord(product.metadata) ? product.metadata[VARIANT_METADATA_KEY] : undefined
+  return typeof key === 'string' && key ? key : item.price?.id
 }

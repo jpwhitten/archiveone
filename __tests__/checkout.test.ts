@@ -1,4 +1,4 @@
-import { checkBasket, parseCheckoutRequest, safeReturnPath, MAX_QUANTITY, type PhotoForCheckout } from '@/lib/checkout'
+import { checkBasket, checkoutLineItems, parseCheckoutRequest, safeReturnPath, variantKeyOf, MAX_QUANTITY, VARIANT_METADATA_KEY, type PhotoForCheckout } from '@/lib/checkout'
 
 const photo = (over: Partial<PhotoForCheckout> = {}): PhotoForCheckout => ({
   _id: 'p1',
@@ -73,5 +73,50 @@ describe('checkBasket', () => {
       kind: 'prices-changed',
       prices: [{ stripePriceId: 'price_a3', price: 9500 }],
     })
+  })
+})
+
+describe('checkoutLineItems', () => {
+  it("charges Sanity's price, not the browser's, and tags the line with its variant", () => {
+    const items = checkoutLineItems([line({ price: 1, quantity: 2 })], [photo({ imageUrl: 'https://cdn.sanity.io/images/x/y/abc.jpg' })])
+    expect(items).toEqual([{
+      quantity: 2,
+      price_data: {
+        currency: 'gbp',
+        unit_amount: 9500,
+        product_data: {
+          name: 'Inca Terns',
+          description: 'A3',
+          images: ['https://cdn.sanity.io/images/x/y/abc.jpg?w=600&fm=jpg'],
+          metadata: { photoId: 'p1', [VARIANT_METADATA_KEY]: 'price_a3' },
+        },
+      },
+    }])
+  })
+
+  it('describes the frame and mount, and leaves out a missing image', () => {
+    const framed = photo({ variants: [{ stripePriceId: 'price_x', size: '30×40', frame: 'Gallery White', mount: true, price: 19500 }] })
+    const [item] = checkoutLineItems([line({ stripePriceId: 'price_x' })], [framed])
+    expect(item.price_data?.product_data).toEqual({
+      name: 'Inca Terns',
+      description: '30×40 · Gallery White · Mount',
+      metadata: { photoId: 'p1', variant: 'price_x' },
+    })
+  })
+
+  it('refuses a line checkBasket would not have passed', () => {
+    expect(() => checkoutLineItems([line({ stripePriceId: 'price_other' })], [photo()])).toThrow()
+  })
+})
+
+describe('variantKeyOf', () => {
+  it("reads the variant from the line's product", () => {
+    expect(variantKeyOf({ price: { id: 'price_adhoc', product: { metadata: { variant: 'price_a3' } } } } as never)).toBe('price_a3')
+  })
+
+  it('falls back to the Stripe price for sessions made before lines were tagged', () => {
+    expect(variantKeyOf({ price: { id: 'price_a3', product: 'prod_1' } } as never)).toBe('price_a3')
+    expect(variantKeyOf({ price: { id: 'price_a3', product: { metadata: {} } } } as never)).toBe('price_a3')
+    expect(variantKeyOf({ price: null } as never)).toBeUndefined()
   })
 })
