@@ -3,6 +3,7 @@ import { processPaidCheckout } from '@/lib/process-order'
 import { notifyOwnerRecovered } from '@/lib/fulfillment/email'
 import { claimDecision, findOrderBySession } from '@/lib/sanity/orders'
 import { orderRefFor } from '@/lib/order-ref'
+import { alertOwner, daily } from '@/lib/alerts'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -31,22 +32,45 @@ export async function GET(req: Request) {
   const recovered: string[] = []
   const failed: string[] = []
 
-  for await (const listed of stripe.checkout.sessions.list({ status: 'complete', created: { gte: since }, limit: 100 })) {
-    if (listed.payment_status !== 'paid' || !listed.success_url?.includes(OUR_SUCCESS_PATH)) continue
-    checked++
-    try {
-      // Most are finished already: a read, no write.
-      if (claimDecision(await findOrderBySession(listed.id)) !== 'process') continue
-      // Read it again in full, as the webhook would have had it.
-      const session = await stripe.checkout.sessions.retrieve(listed.id)
-      if ((await processPaidCheckout(stripe, session)) === 'processed') recovered.push(orderRefFor(listed.id))
-    } catch (err) {
-      console.error(`Order catch-up failed for ${listed.id}:`, err)
-      failed.push(orderRefFor(listed.id))
+  try {
+    for await (const listed of stripe.checkout.sessions.list({ status: 'complete', created: { gte: since }, limit: 100 })) {
+      if (listed.payment_status !== 'paid' || !listed.success_url?.includes(OUR_SUCCESS_PATH)) continue
+      checked++
+      try {
+        // Most are finished already: a read, no write.
+        if (claimDecision(await findOrderBySession(listed.id)) !== 'process') continue
+        // Read it again in full, as the webhook would have had it.
+        const session = await stripe.checkout.sessions.retrieve(listed.id)
+        if ((await processPaidCheckout(stripe, session)) === 'processed') recovered.push(orderRefFor(listed.id))
+      } catch (err) {
+        console.error(`Order catch-up failed for ${listed.id}:`, err)
+        failed.push(orderRefFor(listed.id))
+      }
     }
+  } catch (err) {
+    // Could not even list the checkouts: usually STRIPE_SECRET_KEY. Nothing was checked.
+    await alertOwner({
+      subject: 'The daily order check could not run',
+      lines: [
+        `It could not read the last few days of checkouts from Stripe: ${String(err).slice(0, 500)}`,
+        'Until this is fixed, an order the webhook misses would not be picked up. Check STRIPE_SECRET_KEY in Vercel.',
+      ],
+      once: daily('cron-orders-down'),
+    })
+    return Response.json({ checked, recovered, failed, error: String(err) }, { status: 500 })
   }
 
   await notifyOwnerRecovered(recovered)
+  if (failed.length) {
+    await alertOwner({
+      subject: `The daily order check could not process ${failed.length === 1 ? 'an order' : `${failed.length} orders`}`,
+      lines: [
+        `These paid orders are not fully processed: ${failed.join(', ')}.`,
+        'Tomorrow\'s check tries again, for up to three days after payment. If they keep failing, look at the Vercel logs for /api/cron/orders.',
+      ],
+      once: daily('cron-orders-failed'),
+    })
+  }
   if (recovered.length || failed.length) console.warn('Order catch-up:', { recovered, failed })
   return Response.json({ checked, recovered, failed }, { status: failed.length ? 500 : 200 })
 }
