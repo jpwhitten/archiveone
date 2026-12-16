@@ -43,7 +43,7 @@ export function signedNote(text: string): string {
 }
 
 /** The line under the card of every customer email. */
-export const replyFooter = `Questions? Just reply, it comes straight to ${escapeHtml(OWNER_NAME)} · ${SITE_DOMAIN}`
+export const replyFooter = `Questions? Just reply to this email · ${SITE_DOMAIN}`
 
 function lineRow(i: ConfirmationLine): string {
   const picture = i.imageUrl && /^https:\/\//.test(i.imageUrl)
