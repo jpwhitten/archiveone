@@ -125,6 +125,10 @@ describe('packing slip', () => {
       date: '16 December 2026',
       test: true,
       lines: [{ qty: 2, title: 'Eiffel', option: '40×60 · Black · Mount' }],
+      framed: true,
+      unframed: false,
     })
+    expect(packingSlipFor({ sessionId: 'cs_live_x', items: [{ photoTitle: 'Gozo', size: 'A3', frame: 'Unframed', qty: 1 }] }))
+      .toMatchObject({ framed: false, unframed: true, test: false })
   })
 })

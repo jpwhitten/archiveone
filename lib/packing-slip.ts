@@ -5,14 +5,16 @@ import { variantLabel } from '@/lib/types'
 import type { StatusOrder } from '@/lib/order-status'
 
 // The black-and-white packing slip Prodigi prints and packs with each order (its
-// branding.packing_slip_bw insert). Prodigi fetches it from the site when it makes the order,
+// branding.packing_slip_bw insert, free in black and white). It is a thank-you note more than a
+// delivery note: care and hanging notes for what is in the parcel, how to reach us, and the
+// order in one line at the foot. Prodigi fetches it from the site when it makes the order,
 // so the link is public: it carries the Stripe session id and an HMAC of it, as the order's
 // tracking callback does, so nobody can fetch another order's slip. Like the order page, it
 // shows what was bought and nothing about the customer: no name, address or prices, so it
 // suits a gift too.
 //
 // Off unless PRODIGI_PACKING_SLIP=true, as Prodigi may need branding switched on for the
-// account (Settings → Branding in its dashboard) and charges for inserts.
+// account (Settings → Branding in its dashboard).
 
 export const PACKING_SLIP_PATH = '/api/packing-slip'
 
@@ -44,6 +46,9 @@ export interface PackingSlip {
   /** Paid with a Stripe test card: printed on the slip, so a test parcel is never mistaken for a sale. */
   test: boolean
   lines: { qty: number; title: string; option: string }[]
+  /** Which care notes apply: something framed (hanging, the acrylic front), something unframed (handling). */
+  framed: boolean
+  unframed: boolean
 }
 
 /** What goes on the slip, from the order record. */
@@ -56,5 +61,7 @@ export function packingSlipFor(order: Pick<StatusOrder, 'sessionId' | 'createdAt
       : undefined,
     test: order.sessionId.startsWith('cs_test_'),
     lines: (order.items ?? []).map(item => ({ qty: item.qty, title: item.photoTitle, option: variantLabel(item) })),
+    framed: (order.items ?? []).some(item => item.frame !== 'Unframed'),
+    unframed: (order.items ?? []).some(item => item.frame === 'Unframed'),
   }
 }
