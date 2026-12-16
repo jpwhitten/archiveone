@@ -1,6 +1,6 @@
 import { variantLabel } from '@/lib/types'
 import { formatPrice } from '@/lib/price'
-import { SITE_DOMAIN } from '@/lib/site'
+import { OWNER_NAME, SITE_DOMAIN } from '@/lib/site'
 
 // The confirmation a customer gets once they have paid. Everything in it that came from the
 // customer or from Sanity is escaped: a name typed at checkout is not trusted as HTML.
@@ -29,6 +29,21 @@ export interface ConfirmationInput {
 }
 
 const LABEL = 'font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a'
+
+/** A short note from the photographer, signed by hand-ish: closes the customer emails. */
+export function signedNote(text: string): string {
+  return `
+    <tr><td style="padding:26px 32px 6px">
+      <div style="border-top:1px solid #eee;padding-top:26px;text-align:center">
+        <div style="font:15px -apple-system,Segoe UI,sans-serif;line-height:1.7;color:#444;max-width:440px;margin:0 auto">${escapeHtml(text)}</div>
+        <div style="font:italic 24px Georgia,'Times New Roman',serif;color:#0a0a0a;margin-top:16px">${escapeHtml(OWNER_NAME)}</div>
+        <div style="${LABEL};margin-top:4px">Photographer · Archive Nº1</div>
+      </div>
+    </td></tr>`
+}
+
+/** The line under the card of every customer email. */
+export const replyFooter = `Questions? Just reply, it comes straight to ${escapeHtml(OWNER_NAME)} · ${SITE_DOMAIN}`
 
 function lineRow(i: ConfirmationLine): string {
   const picture = i.imageUrl && /^https:\/\//.test(i.imageUrl)
@@ -80,13 +95,18 @@ export function confirmationHtml({ customerName, orderRef, total, statusUrl, lin
       </tr></table>
     </td></tr>
 
-    <tr><td style="padding:24px 32px 36px">
+    <tr><td style="padding:24px 32px 8px">
       <div style="${LABEL}">Shipping to</div>
       <div style="font:15px -apple-system,Segoe UI,sans-serif;line-height:1.5;margin-top:8px">
         <strong>${escapeHtml(customerName)}</strong><br>${addressLines.map(escapeHtml).join('<br>')}
       </div>
     </td></tr>
+
+    ${signedNote(
+      "Every photograph in the archive is one I took myself, so it means a great deal that you'd want one on your wall. I hope it brings you as much joy as I had taking it. If anything isn't right, just reply to this email; it comes straight to me."
+    )}
+    <tr><td style="padding:0 0 30px"></td></tr>
   </table>
-  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">Questions? Reply to this email · ${SITE_DOMAIN}</div>
+  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">${replyFooter}</div>
 </div>`
 }

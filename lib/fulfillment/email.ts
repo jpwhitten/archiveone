@@ -1,62 +1,56 @@
 import { Resend } from 'resend'
 import { getProviderForCountry } from '@/lib/order-routing'
 import { variantLabel } from '@/lib/types'
+import { orderRefFor } from '@/lib/order-ref'
+import { banner, button, details, items, list, ownerEmail, paragraphs, section } from '@/lib/email-layout'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
-const label = `font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a`
-
-function itemRows(order: FulfilmentOrder): string {
-  return order.lines.map(i => `
-    <tr>
-      <td style="padding:14px 0 14px 0;border-bottom:1px solid #eee;font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;vertical-align:middle">
-        ${i.photoTitle}
-        <div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:3px">${variantLabel(i)}</div>
-      </td>
-      <td style="padding:14px 0;border-bottom:1px solid #eee;text-align:right;font:14px ui-monospace,Menlo,monospace;color:#0a0a0a;white-space:nowrap;vertical-align:middle">
-        ${i.qty > 1 ? `×&nbsp;${i.qty}` : '×&nbsp;1'}
-      </td>
-    </tr>`).join('')
+/** Who to send it to and where it goes, shared by the order emails below. */
+function orderBlocks(order: FulfilmentOrder): string[] {
+  return [
+    section('Items', items(order.lines.map(l => ({ title: l.photoTitle, detail: variantLabel(l), qty: l.qty })))),
+    section(
+      'Ship to',
+      details([
+        ['Name', order.customerName],
+        ['Address', order.addressLines.join(', ')],
+        ['Email', order.customerEmail || undefined],
+      ])
+    ),
+  ]
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const totalText = (order: FulfilmentOrder) => `£${(order.total / 100).toFixed(2)}`
 
-function buildHtml(order: FulfilmentOrder): string {
+/** An order the owner has to place with the print company by hand. */
+export function manualOrderHtml(order: FulfilmentOrder): string {
   const provider = getProviderForCountry(order.country)
-  const total = `£${(order.total / 100).toFixed(2)}`
-  const orderRef = order.sessionId.slice(-8).toUpperCase()
-  return `
-<div style="background:#f5f5f5;padding:32px 16px;font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eaeaea">
-    <tr><td style="padding:32px 32px 24px">
-      <div style="font:13px ui-monospace,Menlo,monospace;letter-spacing:3px;text-transform:uppercase">Archive Nº1</div>
-      <div style="font:22px -apple-system,Segoe UI,sans-serif;margin-top:18px">New order received</div>
-      <div style="${label};margin-top:6px">Ref ${orderRef} · ${total}</div>
-    </td></tr>
-    <tr><td style="padding:0 32px">
-      <div style="background:#0a0a0a;color:#fff;padding:16px 18px">
-        <div style="font:11px ui-monospace,Menlo,monospace;letter-spacing:1.5px;text-transform:uppercase;color:#bdbdbd">Fulfil via</div>
-        <div style="font:17px -apple-system,Segoe UI,sans-serif;margin-top:4px">${provider.name}</div>
-        ${provider.url ? `<a href="${provider.url}" style="font:13px ui-monospace,Menlo,monospace;color:#9fd0ff;text-decoration:none">${provider.url}</a>` : ''}
-      </div>
-    </td></tr>
-    ${order.fallbackReason ? `<tr><td style="padding:16px 32px 0">
-      <div style="background:#fff4d6;padding:12px 14px;font:13px ui-monospace,Menlo,monospace;line-height:1.5;word-break:break-word">
-        <strong>Automatic submission failed — fulfil this one by hand.</strong><br>${escapeHtml(order.fallbackReason)}
-      </div>
-    </td></tr>` : ''}
-    <tr><td style="padding:28px 32px 8px">
-      <div style="${label}">Items to fulfil</div>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">${itemRows(order)}</table>
-    </td></tr>
-    <tr><td style="padding:24px 32px 32px">
-      <div style="${label}">Ship to</div>
-      <div style="font:15px -apple-system,Segoe UI,sans-serif;line-height:1.5;margin-top:8px">
-        <strong>${order.customerName}</strong><br>${order.addressLines.join('<br>')}
-      </div>
-      ${order.customerEmail ? `<div style="font:13px ui-monospace,Menlo,monospace;color:#666;margin-top:10px">${order.customerEmail}</div>` : ''}
-    </td></tr>
-  </table>
-</div>`
+  return ownerEmail({
+    heading: `Order to place by hand · ${totalText(order)}`,
+    sub: `Ref ${orderRefFor(order.sessionId)}`,
+    blocks: [
+      order.fallbackReason
+        ? banner('warn', `The automatic order failed: place it with ${provider.name} by hand`, order.fallbackReason)
+        : banner('warn', `Place this order with ${provider.name}`, 'Orders to this country are not sent to the print company automatically yet.'),
+      ...orderBlocks(order),
+      button(provider.url, `Open ${provider.name}`),
+    ],
+  })
+}
+
+/** An order that went to the print company on its own: for the owner's records. */
+export function submittedOrderHtml(order: FulfilmentOrder, providerName: string, providerOrderId?: string, note?: string): string {
+  return ownerEmail({
+    heading: `New order · ${totalText(order)}`,
+    sub: `Ref ${orderRefFor(order.sessionId)} · sent to ${providerName}`,
+    blocks: [
+      note
+        ? banner('warn', `Sent to ${providerName}, but check this order`, note)
+        : banner('ok', `Sent to ${providerName}: nothing to do`, `It will be printed and shipped, and the customer emailed tracking details when it leaves.`),
+      section('Order', details([['Reference', orderRefFor(order.sessionId)], ['Total', totalText(order)], [`${providerName} order`, providerOrderId]])),
+      ...orderBlocks(order),
+    ],
+  })
 }
 
 export const emailProvider: FulfilmentProvider = {
@@ -73,7 +67,7 @@ export const emailProvider: FulfilmentProvider = {
         subject: order.fallbackReason
           ? `⚠️ Place by hand: automatic order failed — ${order.customerName} · ${order.city}, ${order.country}`
           : `New Order — ${order.customerName} · ${order.city}, ${order.country}`,
-        html: buildHtml(order),
+        html: manualOrderHtml(order),
       })
       // Resend reports most failures in its answer rather than by throwing.
       if (error) return { ok: false, provider: 'email', error: error.message }
@@ -95,19 +89,13 @@ export async function notifyOwnerSubmitted(
   if (!process.env.RESEND_API_KEY || !process.env.OWNER_EMAIL) return
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const orderRef = order.sessionId.slice(-8).toUpperCase()
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
       to: process.env.OWNER_EMAIL,
-      subject: `${note ? '⚠️' : '✅'} Submitted to ${providerName} — ${order.customerName} · Ref ${orderRef}`,
-      html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
-        <p>Order <strong>${orderRef}</strong> was auto-submitted to ${providerName}${providerOrderId ? ` (${providerName} #${providerOrderId})` : ''}.</p>
-        ${note ? `<p style="background:#fff4d6;padding:10px 12px"><strong>Check this order:</strong> ${escapeHtml(note)}</p>` : ''}
-        <p>${order.lines.map(l => `${l.photoTitle} — ${variantLabel(l)} ×${l.qty}`).join('<br>')}</p>
-        <p>Ship to: ${order.customerName}, ${order.addressLines.join(', ')}</p>
-        ${note ? '' : `<p style="color:#666">No action needed unless ${providerName} flags an issue.</p>`}
-      </div>`,
+      subject: `${note ? '⚠️' : '✅'} New order ${orderRefFor(order.sessionId)} · ${totalText(order)}: sent to ${providerName}`,
+      html: submittedOrderHtml(order, providerName, providerOrderId, note),
     })
+    if (error) console.error(`${providerName}-submitted notice not sent:`, error.message)
   } catch (err) {
     console.error(`${providerName}-submitted notice failed:`, err)
   }
@@ -119,16 +107,26 @@ export async function notifyOwnerRecovered(refs: string[]): Promise<void> {
   if (!refs.length || !process.env.RESEND_API_KEY || !process.env.OWNER_EMAIL) return
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    await resend.emails.send({
+    const several = refs.length > 1
+    const { error } = await resend.emails.send({
       from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
       to: process.env.OWNER_EMAIL,
-      subject: `⚠️ ${refs.length} paid order${refs.length === 1 ? '' : 's'} recovered by the daily check`,
-      html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
-        <p>The daily check found ${refs.length === 1 ? 'a paid order' : `${refs.length} paid orders`} that the Stripe webhook had not recorded, and has now processed ${refs.length === 1 ? 'it' : 'them'} (record, customer email, print order):</p>
-        <p style="font:14px ui-monospace,Menlo,monospace">${refs.map(escapeHtml).join('<br>')}</p>
-        <p>Each order arrived late. Check the webhook's recent deliveries in Stripe (Developers → Webhooks) for the reason.</p>
-      </div>`,
+      subject: `⚠️ ${refs.length} paid order${several ? 's' : ''} recovered by the daily check`,
+      html: ownerEmail({
+        heading: `${several ? `${refs.length} paid orders` : 'A paid order'} recovered`,
+        sub: 'Found by the daily check',
+        blocks: [
+          banner(
+            'warn',
+            'The Stripe webhook missed these',
+            `${several ? 'They have' : 'It has'} now been processed as normal: recorded, the customer emailed, and the print ordered, a day or so late.`
+          ),
+          section(several ? 'Orders' : 'Order', list(refs)),
+          section('What to do', paragraphs(["Look at the webhook's recent deliveries in Stripe (Developers → Webhooks) to see why it missed them, so the next order is not late too."])),
+        ],
+      }),
     })
+    if (error) console.error('Recovered-orders notice not sent:', error.message)
   } catch (err) {
     console.error('Recovered-orders notice failed:', err)
   }

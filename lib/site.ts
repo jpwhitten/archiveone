@@ -11,6 +11,9 @@ export function absoluteUrl(path: string): string {
 // Details shared by the footer and the policy pages.
 export const CONTACT_EMAIL = 'info@archiveone.studio'
 
+// The photographer's name, which signs the emails customers get. Their replies go to CONTACT_EMAIL.
+export const OWNER_NAME = 'Joseph'
+
 // Shown at the top of every policy page. Change it whenever a policy changes.
 export const POLICIES_UPDATED = '14 December 2026'
 

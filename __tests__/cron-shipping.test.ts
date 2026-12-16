@@ -37,7 +37,7 @@ test('orders it could not check are named in one alert a day, and the rest still
   expect(res.status).toBe(500)
   expect(syncOrderShipping).toHaveBeenCalledTimes(2)
   const alert = (alertOwner as jest.Mock).mock.calls[0][0]
-  expect(alert.lines[0]).toContain(orderRefFor('cs_bad'))
+  expect(alert.what).toContain(orderRefFor('cs_bad'))
   expect(alert.once).toMatch(/^cron-shipping-failed\//)
 })
 

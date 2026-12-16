@@ -58,7 +58,7 @@ test('an error partway through an order alerts once for that order, and Stripe r
   ;(processPaidCheckout as jest.Mock).mockRejectedValue(new Error('Sanity is down'))
   expect((await post()).status).toBe(500)
   expect(alerted()[0]).toMatchObject({ subject: `Order ${orderRefFor(paid.id)} hit an error`, once: 'order-error/cs_live_abc12345' })
-  expect(alerted()[0].lines[0]).toContain('Sanity is down')
+  expect(alerted()[0].what).toContain('Sanity is down')
 })
 
 test('other events and unpaid checkouts are acknowledged quietly', async () => {

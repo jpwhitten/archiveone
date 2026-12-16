@@ -22,10 +22,8 @@ export async function POST(req: Request) {
   if (!webhookSecret) {
     await alertOwner({
       subject: 'Stripe webhook is not set up',
-      lines: [
-        'Stripe sent a payment notification, but STRIPE_WEBHOOK_SECRET is not set in Vercel, so the order was not recorded.',
-        "Set it to the live webhook's signing secret (Stripe → Developers → Webhooks) and redeploy. Stripe retries, and the daily check picks up anything older.",
-      ],
+      what: 'Stripe sent a payment notification, but STRIPE_WEBHOOK_SECRET is not set in Vercel, so the order was not recorded.',
+      action: "Set it to the live webhook's signing secret (Stripe → Developers → Webhooks) and redeploy. Stripe retries, and the daily check picks up anything older.",
       once: hourly('stripe-webhook-unset'),
     })
     return new Response('Webhook not configured', { status: 500 })
@@ -38,10 +36,8 @@ export async function POST(req: Request) {
     // the endpoint (say, after recreating it in Stripe). Every order would be missed until fixed.
     await alertOwner({
       subject: 'Stripe webhook signatures are failing',
-      lines: [
-        "A notification signed by Stripe did not match STRIPE_WEBHOOK_SECRET, so it was rejected. If this is a real order, it was not recorded.",
-        "Check that the secret in Vercel is the signing secret of the live webhook endpoint in Stripe (Developers → Webhooks), and redeploy. Stripe retries, and the daily check picks up anything older.",
-      ],
+      what: "A notification signed by Stripe did not match STRIPE_WEBHOOK_SECRET, so it was rejected. If this is a real order, it was not recorded.",
+      action: "Check that the secret in Vercel is the signing secret of the live webhook endpoint in Stripe (Developers → Webhooks), and redeploy. Stripe retries, and the daily check picks up anything older.",
       once: hourly('stripe-webhook-signature'),
     })
     return new Response('Webhook signature verification failed', { status: 400 })
@@ -59,10 +55,8 @@ export async function POST(req: Request) {
   } catch (err) {
     await alertOwner({
       subject: `Order ${orderRefFor(session.id)} hit an error`,
-      lines: [
-        `A paid order (${orderRefFor(session.id)}, ${session.id}) failed partway through: ${String(err).slice(0, 500)}`,
-        'Stripe will retry it, and the daily check picks it up if those fail too; finished steps are never repeated. If this keeps coming, look at the Vercel logs.',
-      ],
+      what: `A paid order (${orderRefFor(session.id)}, ${session.id}) failed partway through: ${String(err).slice(0, 500)}`,
+      action: 'Stripe will retry it, and the daily check picks it up if those fail too; finished steps are never repeated. If this keeps coming, look at the Vercel logs.',
       once: `order-error/${session.id}`,
     })
     return new Response('Order processing failed', { status: 500 }) // Stripe retries

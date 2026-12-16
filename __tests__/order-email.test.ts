@@ -37,3 +37,12 @@ describe('confirmationHtml', () => {
     expect(html).not.toContain('View your order')
   })
 })
+
+describe('the personal note', () => {
+  it('closes the confirmation, signed by the photographer', () => {
+    const html = confirmationHtml(base)
+    expect(html).toContain('Every photograph in the archive is one I took myself')
+    expect(html).toContain('>Joseph</div>')
+    expect(html).toContain('it comes straight to Joseph')
+  })
+})
