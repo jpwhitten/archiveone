@@ -12,6 +12,7 @@
     "setup-pricing": "node scripts/setup-print-pricing.mjs",
     "check-prodigi": "tsx scripts/check-prodigi-catalog.ts",
     "check-artelo": "tsx scripts/check-artelo-margins.ts",
+    "packing-slip": "tsx scripts/export-packing-slip.tsx",
     "apply-crops": "tsx scripts/apply-print-crops.ts"
   },
   "dependencies": {

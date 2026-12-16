@@ -1,5 +1,6 @@
 import { prodigiSpecFor } from './prodigi-catalog'
 import { prodigiCallbackUrl } from './prodigi-tracking'
+import { packingSlipUrl } from '@/lib/packing-slip'
 import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
@@ -67,6 +68,7 @@ export function buildProdigiOrder(order: FulfilmentOrder) {
   const currency = order.currency || 'GBP'
   // Where Prodigi reports progress; this is what triggers the customer's tracking email.
   const callbackUrl = prodigiCallbackUrl(order.sessionId)
+  const packingSlip = packingSlipUrl(order.sessionId)
   return {
     merchantReference: order.sessionId,
     ...(callbackUrl ? { callbackUrl } : {}),
@@ -74,6 +76,8 @@ export function buildProdigiOrder(order: FulfilmentOrder) {
     // instead of printing twice.
     idempotencyKey: order.sessionId,
     shippingMethod: prodigiShippingMethod(),
+    // Our own packing slip, printed in black and white and packed with the order.
+    ...(packingSlip ? { branding: { packing_slip_bw: { url: packingSlip } } } : {}),
     recipient: {
       name: order.customerName,
       ...(order.customerEmail ? { email: order.customerEmail } : {}),
