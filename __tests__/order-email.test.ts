@@ -43,6 +43,6 @@ describe('the personal note', () => {
     const html = confirmationHtml(base)
     expect(html).toContain('Every photograph in the archive is one I took myself')
     expect(html).toContain('>Joseph</div>')
-    expect(html).toContain('it comes straight to Joseph')
+    expect(html).toContain('Questions? Just reply to this email')
   })
 })
