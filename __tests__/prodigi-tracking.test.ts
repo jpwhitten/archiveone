@@ -5,6 +5,7 @@ import {
   verifyCallback,
 } from '@/lib/fulfillment/prodigi-tracking'
 import { buildProdigiOrder } from '@/lib/fulfillment/prodigi'
+import { packingSlipFor, packingSlipUrl, verifyPackingSlip } from '@/lib/packing-slip'
 import type { FulfilmentOrder } from '@/lib/fulfillment/types'
 
 const env = { ...process.env }
@@ -71,5 +72,59 @@ describe('shipmentLineIndexes', () => {
     }
     expect(shipmentLineIndexes(order, { id: 's', items: [{ itemId: 'ori_2' }] })).toEqual([1])
     expect(shipmentLineIndexes(order, { id: 's', items: [{ itemId: 'ori_1' }, { itemId: 'ori_3' }, { itemId: 'gone' }] })).toEqual([0])
+  })
+})
+
+describe('packing slip', () => {
+  const order: FulfilmentOrder = {
+    sessionId: 'cs_live_abc', region: 'UK', country: 'GB', currency: 'GBP',
+    customerName: 'Sarah M', customerEmail: 'sarah@example.com',
+    shippingAddress: '', addressLines: ['14 Park Lane'], street1: '14 Park Lane', city: 'London',
+    zipcode: 'W1K 1AA', total: 3500,
+    lines: [{ photoId: 'p', photoTitle: 'Inca Terns', size: 'A4', frame: 'Unframed', qty: 1, printFileUrl: 'https://cdn.example.com/m.jpg' }],
+  }
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://www.archiveone.studio'
+    process.env.PRODIGI_API_KEY = 'key'
+    process.env.PRODIGI_PACKING_SLIP = 'true'
+  })
+  afterEach(() => {
+    delete process.env.PRODIGI_PACKING_SLIP
+  })
+
+  it('is sent as a black-and-white packing slip when switched on', () => {
+    const url = packingSlipUrl('cs_live_abc')!
+    expect(url).toMatch(/^https:\/\/www\.archiveone\.studio\/api\/packing-slip\?ref=cs_live_abc&sig=[0-9a-f]{64}$/)
+    expect(buildProdigiOrder(order).branding).toEqual({ packing_slip_bw: { url } })
+  })
+
+  it('is left off unless switched on, and without a public https address', () => {
+    delete process.env.PRODIGI_PACKING_SLIP
+    expect(buildProdigiOrder(order)).not.toHaveProperty('branding')
+    process.env.PRODIGI_PACKING_SLIP = 'true'
+    process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000'
+    expect(packingSlipUrl('cs_live_abc')).toBeUndefined()
+  })
+
+  it("opens only with its own order's signature, not the tracking callback's", () => {
+    const sig = new URL(packingSlipUrl('cs_live_abc')!).searchParams.get('sig')
+    expect(verifyPackingSlip('cs_live_abc', sig)).toBe(true)
+    expect(verifyPackingSlip('cs_live_abd', sig)).toBe(false)
+    expect(verifyPackingSlip('cs_live_abc', callbackSignature('cs_live_abc', 'key'))).toBe(false)
+    expect(verifyPackingSlip('cs_live_abc', null)).toBe(false)
+  })
+
+  it('lists what was bought, with no customer details', () => {
+    const slip = packingSlipFor({
+      sessionId: 'cs_test_a1b2c3d4e5f6g7h8',
+      createdAt: '2026-12-16T09:30:00Z',
+      items: [{ photoTitle: 'Eiffel', size: '40×60', frame: 'Black', mount: true, qty: 2 }],
+    })
+    expect(slip).toEqual({
+      ref: 'E5F6G7H8',
+      date: '16 December 2026',
+      test: true,
+      lines: [{ qty: 2, title: 'Eiffel', option: '40×60 · Black · Mount' }],
+    })
   })
 })
