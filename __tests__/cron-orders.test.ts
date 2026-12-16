@@ -104,7 +104,7 @@ test('one failure does not stop the rest, and the run reports it', async () => {
   expect(notifyOwnerRecovered).toHaveBeenCalledWith([orderRefFor('cs_good')])
   // The failure is emailed too, at most once a day.
   const alert = (alertOwner as jest.Mock).mock.calls[0][0]
-  expect(alert.lines[0]).toContain(orderRefFor('cs_bad'))
+  expect(alert.what).toContain(orderRefFor('cs_bad'))
   expect(alert.once).toMatch(/^cron-orders-failed\/\d{4}-\d\d-\d\d$/)
 })
 
@@ -114,7 +114,7 @@ test('when Stripe cannot be read at all, the owner is told nothing was checked',
   expect(res.status).toBe(500)
   const alert = (alertOwner as jest.Mock).mock.calls[0][0]
   expect(alert.subject).toBe('The daily order check could not run')
-  expect(alert.lines[0]).toContain('Invalid API Key provided')
+  expect(alert.what).toContain('Invalid API Key provided')
   expect(notifyOwnerRecovered).not.toHaveBeenCalled()
 })
 

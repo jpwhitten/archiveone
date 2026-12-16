@@ -1,5 +1,5 @@
 import { safeTrackingUrl } from '@/lib/tracking-url'
-import { SITE_DOMAIN } from '@/lib/site'
+import { signedNote, replyFooter } from '@/lib/order-email'
 
 export { safeTrackingUrl }
 
@@ -62,9 +62,10 @@ export function buildShippingEmail(input: ShippingEmailInput): { subject: string
   const firstName = input.customerName.split(' ')[0] || 'there'
   const several = parcels.length > 1
   const headline = moreToCome ? 'Part of your order is on its way' : 'Your order is on its way'
+  const prints = parcels.reduce((n, p) => n + Math.max(1, p.contents.length), 0)
   const intro = several
     ? 'Your prints have been made and handed to the courier. They are travelling in separate parcels, so they may not arrive together.'
-    : 'Your print has been made and handed to the courier.'
+    : `Your ${prints > 1 ? 'prints have' : 'print has'} been made and handed to the courier.`
   const more = moreToCome
     ? ' The rest of your order is still being made and will follow separately — we will email you again when it ships.'
     : ''
@@ -87,13 +88,20 @@ export function buildShippingEmail(input: ShippingEmailInput): { subject: string
 
     ${parcels.map((p, i) => parcelHtml(p, i, parcels.length)).join('')}
 
-    <tr><td style="padding:28px 32px 36px">
+    <tr><td style="padding:28px 32px 4px">
       <div style="font:13px -apple-system,Segoe UI,sans-serif;line-height:1.6;color:#666;text-align:center">
         Tracking can take a day or so to show its first update.${statusUrl ? `<br><a href="${escapeHtml(statusUrl)}" style="color:#0a0a0a">View your order</a>` : ''}
       </div>
     </td></tr>
+
+    ${signedNote(
+      moreToCome
+        ? "I hope you love it. The rest of your order is still being made, and you will hear from me the moment it leaves. Thank you again for supporting my work."
+        : 'I hope it looks wonderful on your wall. Thank you again for supporting my work; it really does mean a lot.'
+    )}
+    <tr><td style="padding:0 0 30px"></td></tr>
   </table>
-  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">Questions? Reply to this email · ${SITE_DOMAIN}</div>
+  <div style="max-width:600px;margin:14px auto 0;${LABEL};text-align:center">${replyFooter}</div>
 </div>`
 
   const subject = `${test ? '[Test] ' : ''}${headline} — Archive Nº1 order ${orderRef}`

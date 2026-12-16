@@ -23,7 +23,8 @@ export async function GET(req: Request) {
   } catch (err) {
     await alertOwner({
       subject: 'The daily shipping check could not run',
-      lines: [`It could not read open orders from Sanity: ${String(err).slice(0, 500)}`, 'Dispatch emails may be late until this is fixed. Check SANITY_API_TOKEN in Vercel.'],
+      what: `It could not read open orders from Sanity: ${String(err).slice(0, 500)}`,
+      action: 'Dispatch emails may be late until this is fixed. Check SANITY_API_TOKEN in Vercel.',
       once: daily('cron-shipping-down'),
     })
     return Response.json({ error: String(err) }, { status: 500 })
@@ -46,10 +47,8 @@ export async function GET(req: Request) {
   if (failed.length) {
     await alertOwner({
       subject: `The daily shipping check failed for ${failed.length === 1 ? 'an order' : `${failed.length} orders`}`,
-      lines: [
-        `Could not check shipping for: ${failed.join(', ')}. Their customers may not get a dispatch email.`,
-        'It tries again tomorrow. If it keeps failing, check the Prodigi key in Vercel and the logs for /api/cron/shipping.',
-      ],
+      what: `Could not check shipping for: ${failed.join(', ')}. Their customers may not get a dispatch email.`,
+      action: 'It tries again tomorrow. If it keeps failing, check the Prodigi key in Vercel and the logs for /api/cron/shipping.',
       once: daily('cron-shipping-failed'),
     })
   }

@@ -1,7 +1,7 @@
 import { Resend } from 'resend'
 import { subscribe, type NewsletterDeps, type SubscribeOutcome } from '@/lib/newsletter'
+import { banner, list, ownerEmail, paragraphs, section } from '@/lib/email-layout'
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export function newsletterConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY)
@@ -27,9 +27,21 @@ const liveDeps: NewsletterDeps = {
       from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
       to: owner,
       subject: `Newsletter sign-up to add by hand: ${email}`,
-      html: `<p><strong>${escapeHtml(email)}</strong> signed up for emails on the site, but could not be added to your Resend contacts automatically.</p>
-<p>Reason given by Resend: ${escapeHtml(reason)}</p>
-<p>Add the address to your contacts by hand. If the reason mentions a restricted API key, replace RESEND_API_KEY in Vercel with a full-access key and these emails will stop.</p>`,
+      html: ownerEmail({
+        heading: 'Newsletter sign-up to add by hand',
+        sub: email,
+        blocks: [
+          banner('warn', 'Someone signed up, but could not be added automatically', `Resend said: ${reason}`),
+          section('Email address', list([email])),
+          section(
+            'What to do',
+            paragraphs([
+              'Add the address to your contacts in Resend by hand.',
+              'If the reason mentions a restricted API key, replace RESEND_API_KEY in Vercel with a full-access key and these emails will stop.',
+            ])
+          ),
+        ],
+      }),
     })
     if (error) throw new Error(error.message)
     return true

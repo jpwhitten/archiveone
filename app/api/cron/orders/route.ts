@@ -51,10 +51,8 @@ export async function GET(req: Request) {
     // Could not even list the checkouts: usually STRIPE_SECRET_KEY. Nothing was checked.
     await alertOwner({
       subject: 'The daily order check could not run',
-      lines: [
-        `It could not read the last few days of checkouts from Stripe: ${String(err).slice(0, 500)}`,
-        'Until this is fixed, an order the webhook misses would not be picked up. Check STRIPE_SECRET_KEY in Vercel.',
-      ],
+      what: `It could not read the last few days of checkouts from Stripe: ${String(err).slice(0, 500)}`,
+      action: 'Until this is fixed, an order the webhook misses would not be picked up. Check STRIPE_SECRET_KEY in Vercel.',
       once: daily('cron-orders-down'),
     })
     return Response.json({ checked, recovered, failed, error: String(err) }, { status: 500 })
@@ -64,10 +62,8 @@ export async function GET(req: Request) {
   if (failed.length) {
     await alertOwner({
       subject: `The daily order check could not process ${failed.length === 1 ? 'an order' : `${failed.length} orders`}`,
-      lines: [
-        `These paid orders are not fully processed: ${failed.join(', ')}.`,
-        'Tomorrow\'s check tries again, for up to three days after payment. If they keep failing, look at the Vercel logs for /api/cron/orders.',
-      ],
+      what: `These paid orders are not fully processed: ${failed.join(', ')}.`,
+      action: 'Tomorrow\'s check tries again, for up to three days after payment. If they keep failing, look at the Vercel logs for /api/cron/orders.',
       once: daily('cron-orders-failed'),
     })
   }
