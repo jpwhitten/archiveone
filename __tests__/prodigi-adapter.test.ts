@@ -158,12 +158,30 @@ describe('prodigiProvider.submit', () => {
     expect(JSON.parse(init.body).items[0].sku).toBe('GLOBAL-CFP-A3')
   })
 
-  test('PRODIGI_SANDBOX=true targets the sandbox and says so in the note', async () => {
+  test('PRODIGI_SANDBOX=true targets the sandbox with the sandbox key and says so in the note', async () => {
     process.env.PRODIGI_SANDBOX = 'true'
+    process.env.PRODIGI_SANDBOX_API_KEY = 'sandbox-key'
     respond(200, { outcome: 'Created', order: { id: 'ord_2' } })
     const res = await prodigiProvider.submit(order())
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.sandbox.prodigi.com/v4.0/Orders')
+    expect(fetchMock.mock.calls[0][1].headers['X-API-Key']).toBe('sandbox-key')
     expect(res.ok && res.note).toMatch(/sandbox/i)
+  })
+
+  test('live uses PRODIGI_API_KEY even when a sandbox key is also set', async () => {
+    process.env.PRODIGI_SANDBOX_API_KEY = 'sandbox-key'
+    respond(200, { outcome: 'Created', order: { id: 'ord_3' } })
+    await prodigiProvider.submit(order())
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.prodigi.com/v4.0/Orders')
+    expect(fetchMock.mock.calls[0][1].headers['X-API-Key']).toBe('key-123')
+  })
+
+  test('the sandbox never falls back to the live key', async () => {
+    process.env.PRODIGI_SANDBOX = 'true'
+    delete process.env.PRODIGI_SANDBOX_API_KEY
+    const res = await prodigiProvider.submit(order())
+    expect(res).toEqual({ ok: false, provider: 'prodigi', error: 'PRODIGI_SANDBOX_API_KEY not set' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   test('a replayed order (AlreadyExists) is a success with the original id', async () => {

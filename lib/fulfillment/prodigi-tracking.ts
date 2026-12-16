@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto'
-import { prodigiBaseUrl } from './prodigi'
+import { prodigiApiKey, prodigiApiKeyName, prodigiBaseUrl } from './prodigi-env'
 
 // Prodigi posts to an order's callbackUrl whenever the order changes (stage, shipment).
 // The callback is treated only as a nudge: we never trust its body, we re-read the order
@@ -8,7 +8,7 @@ import { prodigiBaseUrl } from './prodigi'
 
 export const PRODIGI_CALLBACK_PATH = '/api/webhooks/prodigi'
 
-/** HMAC-SHA256 of the session id, keyed by the Prodigi API key — no extra secret to configure. */
+/** HMAC-SHA256 of the session id, keyed by the Prodigi API key in use — no extra secret to configure. */
 export function callbackSignature(sessionId: string, apiKey: string): string {
   return createHmac('sha256', apiKey).update(sessionId).digest('hex')
 }
@@ -19,7 +19,7 @@ export function callbackSignature(sessionId: string, apiKey: string): string {
  */
 export function prodigiCallbackUrl(sessionId: string): string | undefined {
   const site = process.env.NEXT_PUBLIC_SITE_URL
-  const apiKey = process.env.PRODIGI_API_KEY
+  const apiKey = prodigiApiKey()
   if (!site || !apiKey || !site.startsWith('https://')) return undefined
   const url = new URL(PRODIGI_CALLBACK_PATH, site)
   url.searchParams.set('ref', sessionId)
@@ -28,7 +28,7 @@ export function prodigiCallbackUrl(sessionId: string): string | undefined {
 }
 
 export function verifyCallback(ref: string | null, sig: string | null): boolean {
-  const apiKey = process.env.PRODIGI_API_KEY
+  const apiKey = prodigiApiKey()
   if (!apiKey || !ref || !sig) return false
   const expected = Buffer.from(callbackSignature(ref, apiKey))
   const given = Buffer.from(sig)
@@ -54,8 +54,8 @@ export interface ProdigiOrder {
 
 /** Reads one order from Prodigi. Returns null if Prodigi does not know the id. */
 export async function fetchProdigiOrder(orderId: string): Promise<ProdigiOrder | null> {
-  const apiKey = process.env.PRODIGI_API_KEY
-  if (!apiKey) throw new Error('PRODIGI_API_KEY not set')
+  const apiKey = prodigiApiKey()
+  if (!apiKey) throw new Error(`${prodigiApiKeyName()} not set`)
   const res = await fetch(`${prodigiBaseUrl()}/Orders/${encodeURIComponent(orderId)}`, {
     headers: { 'X-API-Key': apiKey },
     cache: 'no-store',
