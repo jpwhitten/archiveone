@@ -8,8 +8,8 @@ import { CONTACT_EMAIL, SITE_DOMAIN } from '@/lib/site'
 // it is all line and type: black, and a mid grey a laser prints cleanly.
 //
 // Laid out like good stationery: centred, with a great deal of white, small widely spaced type,
-// and one accent: "Thank you" in a light italic serif, hung in the logo's two offset frames as
-// a print in its mount. Inter as on the site, IBM Plex Mono for the labels, Cormorant Garamond
+// the site's own logo at the top, and one accent: "Thank you" in a light italic serif, hung in
+// the logo's two offset frames as a print in its mount. Inter as on the site, IBM Plex Mono for the labels, Cormorant Garamond
 // for the accent.
 
 export const SLIP_WIDTH = 2480
@@ -21,6 +21,12 @@ const RULE = '#a8a8a8'
 const SANS = 'Inter'
 const MONO = 'Plex Mono'
 const SERIF = 'Cormorant'
+
+/** The site's logo (public/Archive1-logo.png, 800 × 200), as a data URL for the slip's <img>. */
+export async function packingSlipLogo(): Promise<string> {
+  const png = await readFile(join(process.cwd(), 'public/Archive1-logo.png'))
+  return `data:image/png;base64,${png.toString('base64')}`
+}
 
 /** The fonts the slip is set in, for ImageResponse's `fonts` (files in assets/fonts). */
 export async function packingSlipFonts() {
@@ -68,22 +74,11 @@ const BEFORE_FRAMING = [
 // The template goes in every parcel, framed or not, so it covers both.
 const TEMPLATE_CARE = [CARE.light, 'A frame has an acrylic front, not glass. Dust it with a soft, dry cloth; never glass cleaner or paper towels, which scratch it.', CARE.edges]
 
-/** The logo's mark: two offset squares, the front one solid white over the back. */
-function Mark({ size, line }: { size: number; line: number }) {
-  const step = size * 0.1
-  return (
-    <div style={{ display: 'flex', position: 'relative', width: size, height: size }}>
-      <div style={{ position: 'absolute', left: step, top: 0, width: size - step, height: size - step, border: `${line}px solid ${INK}` }} />
-      <div style={{ position: 'absolute', left: 0, top: step, width: size - step, height: size - step, border: `${line}px solid ${INK}`, background: '#fff' }} />
-    </div>
-  )
-}
-
 /**
  * The slip for one order, or with no order the one template for every order: Prodigi's
  * dashboard (Settings → Branding) takes a single packing slip file for the account.
  */
-export function PackingSlipSheet({ slip }: { slip?: PackingSlip }) {
+export function PackingSlipSheet({ slip, logo }: { slip?: PackingSlip; logo: string }) {
   // Left: care for what is in the parcel (the template covers framed and unframed alike).
   // Right: hanging when something is framed, else what to do until it is.
   const care = !slip ? TEMPLATE_CARE : slip.framed ? [CARE.acrylic, CARE.light, ...(slip.unframed ? [CARE.edges] : [])] : [CARE.light]
@@ -108,11 +103,9 @@ export function PackingSlipSheet({ slip }: { slip?: PackingSlip }) {
         padding: `${18 * MM}px ${26 * MM}px ${15 * MM}px`,
       }}
     >
-      {/* Masthead: the mark and the name, centred. */}
-      <div style={{ display: 'flex', flexShrink: 0 }}>
-        <Mark size={9 * MM} line={0.3 * MM} />
-      </div>
-      <div style={{ display: 'flex', flexShrink: 0, marginTop: 5 * MM, fontSize: 3.3 * MM, letterSpacing: 2.2 * MM, paddingLeft: 2.2 * MM }}>ARCHIVE Nº1</div>
+      {/* Masthead: the logo itself. Its PNG is 800 px wide, so at 56 mm it prints at about 360 dpi. */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> only */}
+      <img src={logo} alt="Archive Nº1" width={56 * MM} height={14 * MM} style={{ flexShrink: 0 }} />
 
       {slip?.test ? (
         <div style={{ display: 'flex', flexShrink: 0, marginTop: 7 * MM, padding: `${1.6 * MM}px ${3 * MM}px`, border: `${0.25 * MM}px solid ${INK}`, ...caps(), color: INK }}>
@@ -120,7 +113,8 @@ export function PackingSlipSheet({ slip }: { slip?: PackingSlip }) {
         </div>
       ) : null}
 
-      {/* "Thank you", hung in the logo's two offset frames, as a print in its mount. */}
+      {/* "Thank you", hung in the logo's two offset frames, as a print in its mount. Both are open,
+          as in the logo, so their lines cross; the crossing stays in the mount's margin. */}
       <div style={{ display: 'flex', flexShrink: 0, position: 'relative', width: FRAME_W + OFFSET, height: FRAME_H + OFFSET, marginTop: (slip?.test ? 10 : 18) * MM }}>
         <div style={{ position: 'absolute', left: OFFSET, top: 0, width: FRAME_W, height: FRAME_H, border: `${0.35 * MM}px solid ${INK}` }} />
         <div
@@ -131,7 +125,6 @@ export function PackingSlipSheet({ slip }: { slip?: PackingSlip }) {
             width: FRAME_W,
             height: FRAME_H,
             border: `${0.35 * MM}px solid ${INK}`,
-            background: '#fff',
             display: 'flex',
             padding: 10 * MM,
           }}
