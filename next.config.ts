@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  // The packing slip reads its fonts from disk, so they ship with that route.
+  outputFileTracingIncludes: {
+    '/api/packing-slip': ['./assets/fonts/**/*'],
+  },
   images: {
     remotePatterns: [
       {

@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og'
 import { getOrderForStatus } from '@/lib/sanity/orders'
 import { isSessionId } from '@/lib/order-status'
 import { packingSlipFor, verifyPackingSlip } from '@/lib/packing-slip'
-import { PackingSlipSheet, SLIP_HEIGHT, SLIP_WIDTH } from '@/components/PackingSlipSheet'
+import { PackingSlipSheet, SLIP_HEIGHT, SLIP_WIDTH, packingSlipFonts } from '@/components/PackingSlipSheet'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +20,7 @@ export async function GET(req: Request) {
   return new ImageResponse(<PackingSlipSheet slip={packingSlipFor(order)} />, {
     width: SLIP_WIDTH,
     height: SLIP_HEIGHT,
+    fonts: await packingSlipFonts(),
     headers: { 'Cache-Control': 'private, no-store' },
   })
 }
