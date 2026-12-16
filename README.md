@@ -46,7 +46,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every push and
 | `PRODIGI_PACKING_SLIP` | `true` packs our own black-and-white packing slip with each Prodigi order (`/api/packing-slip`). Free in black and white; check branding is on in Prodigi's dashboard (Settings → Branding) first |
 | `RESEND_API_KEY`, `ORDER_EMAIL_FROM`, `OWNER_EMAIL` | Emails to customers and the owner |
 | `RESEND_SEGMENT_ID` | Optional: a segment for newsletter sign-ups |
-| `CRON_SECRET` | The daily shipping check (`vercel.json`) |
+| `CRON_SECRET` | The daily jobs in `vercel.json`: the shipping check, and the order catch-up that processes any paid checkout the Stripe webhook missed. Both stay off without it |
 | `NEXT_PUBLIC_SOLD_OUT` | `true` shows everything as sold out and blocks checkout (needs a redeploy) |
 
 ## Showing Sanity edits straight away

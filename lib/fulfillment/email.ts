@@ -108,3 +108,24 @@ export async function notifyOwnerSubmitted(
     console.error(`${providerName}-submitted notice failed:`, err)
   }
 }
+
+// Sent by the daily catch-up (/api/cron/orders) when it finds paid checkouts the Stripe webhook
+// never recorded, and has now processed them. Means the webhook needs looking at. Never throws.
+export async function notifyOwnerRecovered(refs: string[]): Promise<void> {
+  if (!refs.length || !process.env.RESEND_API_KEY || !process.env.OWNER_EMAIL) return
+  try {
+    const resend = new Resend(process.env.RESEND_API_KEY)
+    await resend.emails.send({
+      from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
+      to: process.env.OWNER_EMAIL,
+      subject: `⚠️ ${refs.length} paid order${refs.length === 1 ? '' : 's'} recovered by the daily check`,
+      html: `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#0a0a0a;padding:24px">
+        <p>The daily check found ${refs.length === 1 ? 'a paid order' : `${refs.length} paid orders`} that the Stripe webhook had not recorded, and has now processed ${refs.length === 1 ? 'it' : 'them'} (record, customer email, print order):</p>
+        <p style="font:14px ui-monospace,Menlo,monospace">${refs.map(escapeHtml).join('<br>')}</p>
+        <p>Each order arrived late. Check the webhook's recent deliveries in Stripe (Developers → Webhooks) for the reason.</p>
+      </div>`,
+    })
+  } catch (err) {
+    console.error('Recovered-orders notice failed:', err)
+  }
+}
