@@ -5,8 +5,9 @@ import { CONTACT_EMAIL, SITE_DOMAIN } from '@/lib/site'
 
 // The packing slip as drawn by next/og (Satori): flexbox only, and every element with more
 // than one child needs display: flex. A4 at 300 dpi, printed by Prodigi in black and white, so
-// everything is black or a mid grey that a laser prints cleanly. Set in Inter, as the site is,
-// with IBM Plex Mono for the small labels the site sets in monospace.
+// it is all line and type: black, and a mid grey a laser prints cleanly. The thank-you hangs in
+// the logo's two offset frames, as a print in its mount, with a gallery wall label beneath.
+// Set in Inter, as the site is, with IBM Plex Mono for the small labels.
 
 export const SLIP_WIDTH = 2480
 export const SLIP_HEIGHT = 3508
@@ -52,20 +53,35 @@ const HANGING = [
   'Use a hook or screw rated for its weight. Two hooks keep a larger frame level.',
   'Felt pads on the bottom corners stop it marking the wall or tilting.',
 ]
+// The template goes in every parcel, framed or not, so it covers both.
+const TEMPLATE_CARE = [
+  CARE.light,
+  'A frame has an acrylic front, not glass. Dust it with a soft, dry cloth; never use glass cleaner or paper towels, which scratch it.',
+  'Lift an unframed print by its edges, with clean, dry hands, and keep it flat until it is framed.',
+]
 const BEFORE_FRAMING = [
   CARE.edges,
   'Keep it flat in its packaging until it is framed.',
   'Ask your framer for an acid-free mount and backing, so the paper stays as it is.',
 ]
 
-export function PackingSlipSheet({ slip }: { slip: PackingSlip }) {
-  // Left: care for everything in the parcel. Right: hanging when something is framed, else
-  // what to do with an unframed print until it is.
-  const care = slip.framed ? [CARE.acrylic, CARE.light, ...(slip.unframed ? [CARE.edges] : [])] : [CARE.light, 'Once it is framed, dust it only with a soft, dry cloth.']
-  const right = slip.framed ? { title: 'Hanging', items: HANGING } : { title: 'Before framing', items: BEFORE_FRAMING }
-  // The order is the footnote here: three lines at most, then a count.
-  const shown = slip.lines.length > 3 ? slip.lines.slice(0, 2) : slip.lines
-  const more = slip.lines.length - shown.length
+/**
+ * The slip for one order, or with no order the one template for every order: Prodigi's
+ * dashboard (Settings → Branding) takes a single packing slip file for the account.
+ */
+export function PackingSlipSheet({ slip }: { slip?: PackingSlip }) {
+  // Left: care for what is in the parcel (the template covers framed and unframed alike).
+  // Right: hanging when something is framed, else what to do until it is.
+  const care = !slip
+    ? TEMPLATE_CARE
+    : slip.framed
+      ? [CARE.acrylic, CARE.light, ...(slip.unframed ? [CARE.edges] : [])]
+      : [CARE.light, 'Once it is framed, dust it only with a soft, dry cloth.']
+  const right = !slip || slip.framed ? { title: 'Hanging a frame', items: HANGING } : { title: 'Before framing', items: BEFORE_FRAMING }
+
+  const FRAME_W = 126 * MM
+  const FRAME_H = 86 * MM
+  const OFFSET = 4 * MM
 
   return (
     <div
@@ -78,83 +94,83 @@ export function PackingSlipSheet({ slip }: { slip: PackingSlip }) {
         color: INK,
         fontFamily: SANS,
         fontWeight: 400,
-        padding: `${17 * MM}px ${20 * MM}px ${14 * MM}px`,
+        padding: `${16 * MM}px ${20 * MM}px ${13 * MM}px`,
       }}
     >
-      {/* Logo and order: drawn rather than loaded, so it stays sharp. */}
+      {/* Masthead: the wordmark, and the order or the address. */}
       <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ display: 'flex', position: 'relative', width: 12.5 * MM, height: 12.5 * MM }}>
-            <div style={{ position: 'absolute', left: 0, top: 1.2 * MM, width: 11.3 * MM, height: 11.3 * MM, border: `${0.42 * MM}px solid ${INK}` }} />
-            <div style={{ position: 'absolute', left: 1.2 * MM, top: 0, width: 11.3 * MM, height: 11.3 * MM, border: `${0.42 * MM}px solid ${INK}` }} />
-          </div>
-          <div style={{ marginLeft: 6.5 * MM, fontSize: 4.6 * MM, letterSpacing: 1.9 * MM }}>Archive Nº1</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-          <div style={label}>{`Order ${slip.ref}`}</div>
-          {slip.date ? <div style={{ ...label, marginTop: 1.6 * MM }}>{slip.date}</div> : null}
-        </div>
+        <div style={{ display: 'flex', fontSize: 4.2 * MM, letterSpacing: 1.9 * MM }}>Archive Nº1</div>
+        {/* A parcel can hold part of an order, so the slip names the order, not its contents. */}
+        <div style={{ ...label, color: INK }}>{slip ? `Order ${slip.ref}` : SITE_DOMAIN}</div>
       </div>
 
-      {slip.test ? (
-        <div style={{ display: 'flex', flexShrink: 0, alignSelf: 'flex-start', marginTop: 8 * MM, padding: `${1.8 * MM}px ${3 * MM}px`, border: `${0.3 * MM}px solid ${INK}`, ...label, color: INK }}>
+      {slip?.test ? (
+        <div style={{ display: 'flex', flexShrink: 0, alignSelf: 'flex-start', marginTop: 5 * MM, padding: `${1.8 * MM}px ${3 * MM}px`, border: `${0.3 * MM}px solid ${INK}`, ...label, color: INK }}>
           Test order · not a sale
         </div>
       ) : null}
 
-      {/* The note. */}
-      <div style={{ display: 'flex', flexShrink: 0, ...label, marginTop: slip.test ? 10 * MM : 18 * MM }}>With thanks</div>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          flexShrink: 0,
-          marginTop: 5 * MM,
-          fontSize: 14 * MM,
-          fontWeight: 300,
-          lineHeight: 1.08,
-          letterSpacing: -0.55 * MM,
-        }}
-      >
-        <div>Thank you</div>
-        <div>for your order.</div>
+      {/* The thank-you, hung in the logo's two offset frames, as a print in its mount. */}
+      <div style={{ display: 'flex', flexShrink: 0, position: 'relative', alignSelf: 'center', width: FRAME_W, height: FRAME_H + OFFSET, marginTop: (slip?.test ? 8 : 15) * MM }}>
+        <div style={{ position: 'absolute', left: OFFSET, top: 0, width: FRAME_W - OFFSET, height: FRAME_H, border: `${0.45 * MM}px solid ${INK}` }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: OFFSET,
+            width: FRAME_W - OFFSET,
+            height: FRAME_H,
+            border: `${0.45 * MM}px solid ${INK}`,
+            background: '#fff',
+            display: 'flex',
+            padding: 11 * MM,
+          }}
+        >
+          {/* The mount's window, a hairline inside the frame. */}
+          <div style={{ display: 'flex', flex: 1, border: `${0.18 * MM}px solid ${INK}`, alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', fontSize: 17 * MM, fontWeight: 300, letterSpacing: -0.7 * MM }}>Thank you.</div>
+          </div>
+        </div>
       </div>
-      <div style={{ display: 'flex', flexShrink: 0, marginTop: 8 * MM, maxWidth: 122 * MM, fontSize: 4.5 * MM, lineHeight: 1.55, color: '#222' }}>
-        Every print is made to order, from the original file, with pigment inks on archival matte paper. We hope it finds a good wall, and stays there for a long time.
+
+      {/* Its wall label. */}
+      <div style={{ display: 'flex', flexShrink: 0, alignSelf: 'center', width: FRAME_W, marginTop: 8 * MM, justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 88 * MM }}>
+          <div style={{ display: 'flex', fontSize: 5 * MM, fontWeight: 500 }}>Thank you for your order</div>
+          <div style={{ display: 'flex', marginTop: 1.4 * MM, fontSize: 4.1 * MM, color: GREY }}>Pigment inks on archival matte paper</div>
+          <div style={{ display: 'flex', marginTop: 4.5 * MM, fontSize: 4.1 * MM, lineHeight: 1.55, color: '#222' }}>
+            Every print is made to order, from the original file. We hope it finds a good wall, and stays there for a long time.
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+          <div style={label}>Archive Nº1</div>
+          {slip?.date ? <div style={{ ...label, marginTop: 1.6 * MM }}>{slip.date}</div> : null}
+        </div>
       </div>
 
       {/* Two columns of notes. */}
-      <div style={{ display: 'flex', flexShrink: 0, marginTop: 13 * MM, borderTop: `${0.25 * MM}px solid ${INK}`, paddingTop: 7 * MM }}>
+      <div style={{ display: 'flex', flexShrink: 0, marginTop: 14 * MM, borderTop: `${0.2 * MM}px solid ${RULE}`, paddingTop: 7 * MM }}>
         <Notes title="Care" items={care} />
         <div style={{ display: 'flex', width: 12 * MM }} />
         <Notes title={right.title} items={right.items} />
       </div>
 
-      <div style={{ display: 'flex', flex: 1, minHeight: 8 * MM }} />
-
-      {/* What was in the order. */}
-      <div style={{ display: 'flex', flexShrink: 0, ...label }}>In this order</div>
-      <div style={{ display: 'flex', flexShrink: 0, flexDirection: 'column', marginTop: 3.5 * MM, borderTop: `${0.2 * MM}px solid ${RULE}` }}>
-        {shown.map((line, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'baseline', padding: `${2.6 * MM}px 0`, borderBottom: `${0.2 * MM}px solid ${RULE}` }}>
-            <div style={{ display: 'flex', width: 12 * MM, fontFamily: MONO, fontSize: 3.4 * MM, color: GREY }}>{`${line.qty}×`}</div>
-            <div style={{ display: 'flex', flex: 1, fontSize: 4.4 * MM, fontWeight: 500 }}>{line.title}</div>
-            <div style={{ display: 'flex', fontFamily: MONO, fontSize: 3.2 * MM, color: GREY }}>{line.option}</div>
-          </div>
-        ))}
-        {more > 0 ? (
-          <div style={{ display: 'flex', padding: `${3 * MM}px 0`, fontFamily: MONO, fontSize: 3.2 * MM, color: GREY }}>{`and ${more} more`}</div>
-        ) : null}
-      </div>
+      <div style={{ display: 'flex', flex: 1, minHeight: 6 * MM }} />
 
       {/* How to reach us. */}
-      <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 10 * MM }}>
+      <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', borderTop: `${0.25 * MM}px solid ${INK}`, paddingTop: 5 * MM }}>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={label}>Questions</div>
-          <div style={{ display: 'flex', marginTop: 2.5 * MM, fontSize: 5 * MM }}>{CONTACT_EMAIL}</div>
-          <div style={{ display: 'flex', marginTop: 1.5 * MM, fontSize: 3.8 * MM, color: GREY }}>If anything is not right, email us and we will put it right.</div>
+          <div style={{ display: 'flex', marginTop: 2 * MM, fontSize: 4.8 * MM }}>{CONTACT_EMAIL}</div>
+          <div style={{ display: 'flex', marginTop: 1.3 * MM, fontSize: 3.6 * MM, color: GREY }}>
+            {slip ? 'If anything is not right, email us and we will put it right.' : 'If anything is not right, email us with your order number and we will put it right.'}
+          </div>
         </div>
-        <div style={{ display: 'flex', ...label, color: INK }}>{SITE_DOMAIN}</div>
+        {/* The logo's mark, small, to close the page. */}
+        <div style={{ display: 'flex', position: 'relative', width: 9 * MM, height: 9 * MM }}>
+          <div style={{ position: 'absolute', left: 0.9 * MM, top: 0, width: 8.1 * MM, height: 8.1 * MM, border: `${0.32 * MM}px solid ${INK}` }} />
+          <div style={{ position: 'absolute', left: 0, top: 0.9 * MM, width: 8.1 * MM, height: 8.1 * MM, border: `${0.32 * MM}px solid ${INK}`, background: '#fff' }} />
+        </div>
       </div>
     </div>
   )
@@ -165,11 +181,11 @@ function Notes({ title, items }: { title: string; items: string[] }) {
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
       <div style={label}>{title}</div>
       {items.map((item, i) => (
-        <div key={i} style={{ display: 'flex', marginTop: 3.8 * MM }}>
-          <div style={{ display: 'flex', width: 8.5 * MM, flexShrink: 0, fontFamily: MONO, fontSize: 3.2 * MM, color: GREY, paddingTop: 0.6 * MM }}>
+        <div key={i} style={{ display: 'flex', marginTop: 3.4 * MM }}>
+          <div style={{ display: 'flex', width: 8.5 * MM, flexShrink: 0, fontFamily: MONO, fontSize: 3 * MM, color: GREY, paddingTop: 0.5 * MM }}>
             {String(i + 1).padStart(2, '0')}
           </div>
-          <div style={{ display: 'flex', flex: 1, fontSize: 3.9 * MM, lineHeight: 1.5 }}>{item}</div>
+          <div style={{ display: 'flex', flex: 1, fontSize: 3.7 * MM, lineHeight: 1.5 }}>{item}</div>
         </div>
       ))}
     </div>
