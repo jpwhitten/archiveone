@@ -4,7 +4,7 @@ import { getStripe } from '@/lib/stripe'
 import { sanityClient } from '@/lib/sanity/client'
 import { isSoldOut } from '@/lib/sold-out'
 import { SHIPPING_COUNTRY_CODES } from '@/lib/shipping-countries'
-import { checkBasket, parseCheckoutRequest, type PhotoForCheckout } from '@/lib/checkout'
+import { checkBasket, checkoutLineItems, parseCheckoutRequest, type PhotoForCheckout } from '@/lib/checkout'
 import { allowedCountries } from '@/lib/frame-availability'
 import type { PrintVariant } from '@/lib/types'
 
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
   const photos = await sanityClient.fetch<PhotoForCheckout[]>(
     groq`*[_type == "photo" && _id in $ids]{
       _id, title, forSale, editionSize, editionSold, maxSize,
+      "imageUrl": image.asset->url,
       variants[]{ stripePriceId, size, frame, mount, price }
     }`,
     { ids: [...new Set(request.lines.map(l => l.photoId))] }
@@ -64,7 +65,8 @@ export async function POST(req: Request) {
   const session = await stripe.checkout.sessions.create(
     {
       mode: 'payment',
-      line_items: request.lines.map(line => ({ price: line.stripePriceId, quantity: line.quantity })),
+      // Charged at Sanity's prices, so this works the same with a test or a live key.
+      line_items: checkoutLineItems(request.lines, photos),
       shipping_address_collection: {
         allowed_countries: countries,
       },
@@ -73,9 +75,6 @@ export async function POST(req: Request) {
       success_url: `${site}/order/success?session_id={CHECKOUT_SESSION_ID}`,
       // Back to the page they checked out from, where the cart is still waiting.
       cancel_url: new URL(request.returnPath, site).toString(),
-      metadata: {
-        items: JSON.stringify(request.lines.map(l => ({ photoId: l.photoId, stripePriceId: l.stripePriceId }))),
-      },
     },
     request.attemptId ? { idempotencyKey: `checkout/${request.attemptId}` } : undefined
   )

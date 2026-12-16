@@ -8,6 +8,7 @@ import { urlFor } from '@/lib/sanity/image'
 import { dispatch } from '@/lib/fulfillment/dispatcher'
 import { notifyOwnerSubmitted } from '@/lib/fulfillment/email'
 import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
+import { variantKeyOf } from '@/lib/checkout'
 import { claimOrder, countEditions, markOrder } from '@/lib/sanity/orders'
 import { getProviderForCountry } from '@/lib/order-routing'
 import { orderRefFor } from '@/lib/order-ref'
@@ -69,12 +70,13 @@ export async function POST(req: Request) {
 
   const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
     limit: 100,
-    expand: ['data.price'],
+    expand: ['data.price.product'],
   })
 
   const paid: PaidLine[] = []
   for (const item of lineItems.data) {
-    const priceId = item.price?.id
+    // The Sanity variant's ID, which the photo's variants list as stripePriceId.
+    const priceId = variantKeyOf(item)
     if (!priceId) continue
     const qty = item.quantity ?? 1
 
