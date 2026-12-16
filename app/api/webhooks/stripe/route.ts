@@ -1,5 +1,4 @@
 import { headers } from 'next/headers'
-import Stripe from 'stripe'
 import { Resend } from 'resend'
 import { groq } from 'next-sanity'
 import { getStripe } from '@/lib/stripe'
@@ -9,6 +8,7 @@ import { dispatch } from '@/lib/fulfillment/dispatcher'
 import { notifyOwnerSubmitted } from '@/lib/fulfillment/email'
 import { getPrintFileUrlByPriceId } from '@/lib/sanity/queries'
 import { variantKeyOf } from '@/lib/checkout'
+import { checkoutFromWebhook } from '@/lib/stripe-webhook'
 import { claimOrder, countEditions, markOrder } from '@/lib/sanity/orders'
 import { getProviderForCountry } from '@/lib/order-routing'
 import { orderRefFor } from '@/lib/order-ref'
@@ -48,18 +48,14 @@ export async function POST(req: Request) {
     return new Response('Webhook not configured', { status: 400 })
   }
 
-  let event: Stripe.Event
-  try {
-    event = stripe.webhooks.constructEvent(body, sig, webhookSecret)
-  } catch {
+  // Snapshot or thin event, whichever format the endpoint sends (see lib/stripe-webhook.ts).
+  const delivery = await checkoutFromWebhook(stripe, body, sig, webhookSecret)
+  if (delivery.kind === 'invalid') {
     return new Response('Webhook signature verification failed', { status: 400 })
   }
+  if (delivery.kind === 'ignored') return new Response(null, { status: 200 })
 
-  if (event.type !== 'checkout.session.completed') {
-    return new Response(null, { status: 200 })
-  }
-
-  const session = event.data.object as Stripe.Checkout.Session
+  const session = delivery.session
   if (session.payment_status !== 'paid') {
     return new Response(null, { status: 200 }) // nothing to make until it is paid for
   }
