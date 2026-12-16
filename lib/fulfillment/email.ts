@@ -67,12 +67,16 @@ export const emailProvider: FulfilmentProvider = {
     }
     try {
       const resend = new Resend(process.env.RESEND_API_KEY)
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from: process.env.ORDER_EMAIL_FROM || 'Archive One <onboarding@resend.dev>',
         to: process.env.OWNER_EMAIL,
-        subject: `New Order — ${order.customerName} · ${order.city}, ${order.country}`,
+        subject: order.fallbackReason
+          ? `⚠️ Place by hand: automatic order failed — ${order.customerName} · ${order.city}, ${order.country}`
+          : `New Order — ${order.customerName} · ${order.city}, ${order.country}`,
         html: buildHtml(order),
       })
+      // Resend reports most failures in its answer rather than by throwing.
+      if (error) return { ok: false, provider: 'email', error: error.message }
       return { ok: true, provider: 'email' }
     } catch (err) {
       return { ok: false, provider: 'email', error: String(err) }

@@ -5,12 +5,14 @@ import { processPaidCheckout } from '../lib/process-order'
 import { notifyOwnerRecovered } from '../lib/fulfillment/email'
 import { findOrderBySession } from '../lib/sanity/orders'
 import { orderRefFor } from '../lib/order-ref'
+import { alertOwner } from '../lib/alerts'
 
 jest.mock('../lib/sanity/client', () => ({ sanityWriteClient: {}, sanityClient: {} }))
 jest.mock('next-sanity', () => ({ groq: String.raw }))
 jest.mock('../lib/stripe', () => ({ getStripe: jest.fn() }))
 jest.mock('../lib/process-order', () => ({ processPaidCheckout: jest.fn() }))
 jest.mock('../lib/fulfillment/email', () => ({ notifyOwnerRecovered: jest.fn() }))
+jest.mock('../lib/alerts', () => ({ ...jest.requireActual('../lib/alerts'), alertOwner: jest.fn() }))
 jest.mock('../lib/sanity/orders', () => ({
   ...jest.requireActual('../lib/sanity/orders'),
   findOrderBySession: jest.fn(),
@@ -100,4 +102,26 @@ test('one failure does not stop the rest, and the run reports it', async () => {
   expect(res.status).toBe(500)
   expect(await res.json()).toEqual({ checked: 2, recovered: [orderRefFor('cs_good')], failed: [orderRefFor('cs_bad')] })
   expect(notifyOwnerRecovered).toHaveBeenCalledWith([orderRefFor('cs_good')])
+  // The failure is emailed too, at most once a day.
+  const alert = (alertOwner as jest.Mock).mock.calls[0][0]
+  expect(alert.lines[0]).toContain(orderRefFor('cs_bad'))
+  expect(alert.once).toMatch(/^cron-orders-failed\/\d{4}-\d\d-\d\d$/)
+})
+
+test('when Stripe cannot be read at all, the owner is told nothing was checked', async () => {
+  list.mockReturnValue({ async *[Symbol.asyncIterator]() { throw new Error('Invalid API Key provided') } })
+  const res = await GET(request('Bearer cron-secret'))
+  expect(res.status).toBe(500)
+  const alert = (alertOwner as jest.Mock).mock.calls[0][0]
+  expect(alert.subject).toBe('The daily order check could not run')
+  expect(alert.lines[0]).toContain('Invalid API Key provided')
+  expect(notifyOwnerRecovered).not.toHaveBeenCalled()
+})
+
+test('a clean run sends nothing', async () => {
+  stripeLists(checkout('cs_done'))
+  ;(findOrderBySession as jest.Mock).mockResolvedValue({ status: 'submitted' })
+  expect((await GET(request('Bearer cron-secret'))).status).toBe(200)
+  expect(alertOwner).not.toHaveBeenCalled()
+  expect(notifyOwnerRecovered).toHaveBeenCalledWith([])
 })
