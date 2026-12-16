@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'crypto'
 import { callbackSignature } from '@/lib/fulfillment/prodigi-tracking'
+import { prodigiApiKey } from '@/lib/fulfillment/prodigi-env'
 import { orderRefFor } from '@/lib/order-ref'
 import { variantLabel } from '@/lib/types'
 import type { StatusOrder } from '@/lib/order-status'
@@ -24,7 +25,7 @@ const signed = (sessionId: string, apiKey: string) => callbackSignature(`packing
 /** The slip's link for a Prodigi order, or undefined when slips are off or the site has no public https address. */
 export function packingSlipUrl(sessionId: string): string | undefined {
   const site = process.env.NEXT_PUBLIC_SITE_URL
-  const apiKey = process.env.PRODIGI_API_KEY
+  const apiKey = prodigiApiKey()
   if (process.env.PRODIGI_PACKING_SLIP !== 'true' || !site || !apiKey || !site.startsWith('https://')) return undefined
   const url = new URL(PACKING_SLIP_PATH, site)
   url.searchParams.set('ref', sessionId)
@@ -33,7 +34,7 @@ export function packingSlipUrl(sessionId: string): string | undefined {
 }
 
 export function verifyPackingSlip(ref: string | null, sig: string | null): boolean {
-  const apiKey = process.env.PRODIGI_API_KEY
+  const apiKey = prodigiApiKey()
   if (!apiKey || !ref || !sig) return false
   const expected = Buffer.from(signed(ref, apiKey))
   const given = Buffer.from(sig)

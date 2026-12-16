@@ -41,7 +41,8 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every push and
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Checkout and its webhook |
 | `STRIPE_PROMOTION_CODES` | `true` to show Stripe's promotion code box at checkout |
 | `ARTELO_ENABLED`, `ARTELO_API_KEY` | Sending North American orders to Artelo |
-| `PRODIGI_ENABLED`, `PRODIGI_API_KEY`, `PRODIGI_SANDBOX`, `PRODIGI_SHIPPING_METHOD` | Sending other orders to Prodigi |
+| `PRODIGI_ENABLED`, `PRODIGI_SHIPPING_METHOD` | Sending other orders to Prodigi |
+| `PRODIGI_API_KEY`, `PRODIGI_SANDBOX_API_KEY`, `PRODIGI_SANDBOX` | The live key, and the sandbox key used instead while `PRODIGI_SANDBOX=true`. Going live is just removing `PRODIGI_SANDBOX` |
 | `PRODIGI_PACKING_SLIP` | `true` packs our own black-and-white packing slip with each Prodigi order (`/api/packing-slip`). Free in black and white; check branding is on in Prodigi's dashboard (Settings → Branding) first |
 | `RESEND_API_KEY`, `ORDER_EMAIL_FROM`, `OWNER_EMAIL` | Emails to customers and the owner |
 | `RESEND_SEGMENT_ID` | Optional: a segment for newsletter sign-ups |

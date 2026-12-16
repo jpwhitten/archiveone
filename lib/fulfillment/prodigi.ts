@@ -1,25 +1,17 @@
 import { prodigiSpecFor } from './prodigi-catalog'
+import { prodigiApiKey, prodigiApiKeyName, prodigiBaseUrl, prodigiIsSandbox } from './prodigi-env'
 import { prodigiCallbackUrl } from './prodigi-tracking'
 import { packingSlipUrl } from '@/lib/packing-slip'
 import { variantLabel } from '@/lib/types'
 import type { FulfilmentOrder, FulfilmentProvider, FulfilmentResult } from './types'
 
 // Prodigi Print API v4.0 — https://www.prodigi.com/print-api/docs/reference/
-// Auth is a single X-API-Key header. Sandbox and live use different hosts AND different keys;
-// sandbox orders are neither charged nor printed.
-const LIVE_BASE = 'https://api.prodigi.com/v4.0'
-const SANDBOX_BASE = 'https://api.sandbox.prodigi.com/v4.0'
+// Auth is a single X-API-Key header. Sandbox and live use different hosts AND different keys
+// (see prodigi-env.ts); sandbox orders are neither charged nor printed.
+export { prodigiBaseUrl, prodigiIsSandbox }
 
 const SHIPPING_METHODS = ['Budget', 'Standard', 'StandardPlus', 'Express', 'Overnight'] as const
 export type ProdigiShippingMethod = (typeof SHIPPING_METHODS)[number]
-
-export function prodigiIsSandbox(): boolean {
-  return process.env.PRODIGI_SANDBOX === 'true'
-}
-
-export function prodigiBaseUrl(): string {
-  return prodigiIsSandbox() ? SANDBOX_BASE : LIVE_BASE
-}
 
 /** PRODIGI_SHIPPING_METHOD if it names a real method, else Standard (tracked in most regions). */
 export function prodigiShippingMethod(): ProdigiShippingMethod {
@@ -120,8 +112,8 @@ export const prodigiProvider: FulfilmentProvider = {
     const reason = unfulfillableReason(order)
     if (reason) return { ok: false, provider: 'prodigi', error: reason }
 
-    const apiKey = process.env.PRODIGI_API_KEY
-    if (!apiKey) return { ok: false, provider: 'prodigi', error: 'PRODIGI_API_KEY not set' }
+    const apiKey = prodigiApiKey()
+    if (!apiKey) return { ok: false, provider: 'prodigi', error: `${prodigiApiKeyName()} not set` }
 
     try {
       const res = await fetch(`${prodigiBaseUrl()}/Orders`, {

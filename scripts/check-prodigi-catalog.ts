@@ -15,8 +15,8 @@
  *   npm run check-prodigi -- --country all   (every country Prodigi delivers to for us: a summary
  *                                             per country and every variant that would lose money)
  *
- * Needs PRODIGI_API_KEY in .env.local. With PRODIGI_SANDBOX=true it uses the sandbox
- * (and so must be given the sandbox key).
+ * Needs PRODIGI_API_KEY in .env.local, or with PRODIGI_SANDBOX=true the sandbox and
+ * PRODIGI_SANDBOX_API_KEY.
  */
 
 import { prodigiSpecFor } from '../lib/fulfillment/prodigi-catalog'
@@ -24,7 +24,8 @@ import { availableIn } from '../lib/frame-availability'
 import { regionForCountry } from '../lib/delivery-region'
 import { SHIPPING_COUNTRY_CODES } from '../lib/shipping-countries'
 import { gbp, inPool, loadEnv, stripeFee } from './margins'
-import { prodigiBaseUrl, prodigiIsSandbox, prodigiShippingMethod } from '../lib/fulfillment/prodigi'
+import { prodigiShippingMethod } from '../lib/fulfillment/prodigi'
+import { prodigiApiKey, prodigiApiKeyName, prodigiBaseUrl, prodigiIsSandbox } from '../lib/fulfillment/prodigi-env'
 import type { PrintVariant } from '../lib/types'
 import { RATIO_3_2_SIZES, RATIO_3_4_SIZES, RATIO_4_5_SIZES, SIZES, SQUARE_SIZES, variantsFor } from './pricing-matrix.mjs'
 
@@ -36,9 +37,9 @@ const countryOption = (countryArg > -1 ? process.argv[countryArg + 1] : undefine
 const countries = countryOption === 'ALL' ? SHIPPING_COUNTRY_CODES.filter(c => regionForCountry(c) === 'world') : [countryOption]
 const country = countries[0]
 
-const apiKey = process.env.PRODIGI_API_KEY
+const apiKey = prodigiApiKey()
 if (!apiKey) {
-  console.error('✗ PRODIGI_API_KEY is not set in .env.local')
+  console.error(`✗ ${prodigiApiKeyName()} is not set in .env.local`)
   process.exit(1)
 }
 
@@ -87,8 +88,7 @@ async function main() {
     if (!sku || products.has(sku)) continue
     const { status, data, text } = await api<{ product?: Product }>(`/products/${encodeURIComponent(sku)}`)
     if (status === 401 || status === 403) {
-      console.error(`✗ Prodigi rejected the API key (${status}). Sandbox and live keys are different —`)
-      console.error(`  PRODIGI_SANDBOX is ${prodigiIsSandbox() ? 'true, so this needs the sandbox key' : 'not true, so this needs the live key'}.`)
+      console.error(`✗ Prodigi ${prodigiIsSandbox() ? 'sandbox' : 'live'} rejected ${prodigiApiKeyName()} (${status}). Sandbox and live keys are different.`)
       process.exit(1)
     }
     products.set(sku, status === 200 ? data?.product ?? null : null)
