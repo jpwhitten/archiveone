@@ -13,6 +13,7 @@ import { claimOrder, countEditions, markOrder } from '@/lib/sanity/orders'
 import { getProviderForCountry } from '@/lib/order-routing'
 import { orderRefFor } from '@/lib/order-ref'
 import { orderStatusUrl } from '@/lib/order-status'
+import { CONTACT_EMAIL } from '@/lib/site'
 import { confirmationHtml, confirmationSubject } from '@/lib/order-email'
 import type { FulfilmentOrder, FulfilmentLine, FulfilmentResult } from '@/lib/fulfillment/types'
 
@@ -220,6 +221,8 @@ async function sendConfirmation(
       {
         from: process.env.ORDER_EMAIL_FROM,
         to: customerEmail,
+        // A customer who replies reaches the shop's inbox, not the sending address.
+        replyTo: CONTACT_EMAIL,
         subject: confirmationSubject(orderRef),
         html: confirmationHtml({ customerName, orderRef, total, statusUrl: orderStatusUrl(sessionId), lines, addressLines }),
       },

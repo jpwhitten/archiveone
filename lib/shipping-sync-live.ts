@@ -2,6 +2,7 @@ import { Resend } from 'resend'
 import { groq } from 'next-sanity'
 import { sanityWriteClient } from '@/lib/sanity/client'
 import { prodigiIsSandbox } from '@/lib/fulfillment/prodigi'
+import { CONTACT_EMAIL } from '@/lib/site'
 import { fetchProdigiOrder } from '@/lib/fulfillment/prodigi-tracking'
 import { syncShipping, type StoredOrder, type SyncDeps, type SyncOutcome } from '@/lib/shipping-sync'
 
@@ -49,7 +50,7 @@ export const liveDeps: SyncDeps = {
   },
   async sendEmail(to, subject, html) {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const { error } = await resend.emails.send({ from: process.env.ORDER_EMAIL_FROM!, to, subject, html })
+    const { error } = await resend.emails.send({ from: process.env.ORDER_EMAIL_FROM!, to, replyTo: CONTACT_EMAIL, subject, html })
     if (error) throw new Error(`Resend: ${error.message}`)
   },
   sandbox: prodigiIsSandbox,
